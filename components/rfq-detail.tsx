@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { scoreSolicitation, type BidFit, type ScoreProfile } from "@/lib/score";
 
 type Enrichment = {
   fullItemName?: string | null;
@@ -24,6 +25,7 @@ type Detail = {
   lineCount?: number;
   totalQuantity?: number;
   nsns?: string[];
+  fscs?: string[];
   fscNames?: string[];
   nomenclature?: string;
   setAsideLabel?: string;
@@ -48,6 +50,40 @@ function daysLeft(date?: string): number | null {
   return Math.ceil((due.getTime() - Date.now()) / 86_400_000);
 }
 
+const BAND_COLOR: Record<BidFit["band"], string> = { High: NAVY, Medium: OLIVE, Low: OLIVE, "Not eligible": RED };
+
+function FitBlock({ fit, signedOut }: { fit: BidFit; signedOut: boolean }) {
+  const color = BAND_COLOR[fit.band];
+  return (
+    <section className="rounded border px-4 py-3" style={{ borderColor: "#e5e5e5" }} aria-label="Bid fit">
+      <h3 className="text-[11px] uppercase tracking-wide" style={{ color: OLIVE }}>
+        Bid fit
+      </h3>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span className="text-3xl font-semibold tabular-nums" style={{ color }}>
+          {fit.score}
+        </span>
+        <span className="text-sm font-medium" style={{ color }}>
+          {fit.band}
+        </span>
+      </div>
+      <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
+        {fit.reasons.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      {signedOut && (
+        <p className="mt-2 text-sm font-medium" style={{ color: NAVY }}>
+          Sign in to see fit for your company
+        </p>
+      )}
+      <p className="mt-2 text-xs" style={{ color: OLIVE }}>
+        Rule-based estimate, not a win probability. Next: train on award history.
+      </p>
+    </section>
+  );
+}
+
 function Fact({ label, children, color }: { label: string; children: React.ReactNode; color?: string }) {
   return (
     <div className="border-t py-2" style={{ borderColor: "#e5e5e5" }}>
@@ -64,6 +100,7 @@ function Fact({ label, children, color }: { label: string; children: React.React
 export function RfqDetail({ solicitation, onClose }: { solicitation: string; onClose: () => void }) {
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<ScoreProfile | null | undefined>(undefined);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -84,6 +121,17 @@ export function RfqDetail({ solicitation, onClose }: { solicitation: string; onC
       alive = false;
     };
   }, [solicitation]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/me")
+      .then(async (r) => (r.ok ? ((await r.json()) as ScoreProfile) : null))
+      .catch(() => null)
+      .then((p) => alive && setProfile(p));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Focus management: move focus in, trap Tab, Esc closes, restore focus on unmount.
   useEffect(() => {
@@ -122,6 +170,7 @@ export function RfqDetail({ solicitation, onClose }: { solicitation: string; onC
 
   const e = data?.enrichment ?? null;
   const left = daysLeft(data?.returnByDate);
+  const fit = data && profile !== undefined ? scoreSolicitation(data, profile) : null;
   const title = e?.fullItemName || data?.nomenclature || solicitation;
 
   return (
@@ -162,6 +211,7 @@ export function RfqDetail({ solicitation, onClose }: { solicitation: string; onC
 
           {data && (
             <>
+              {fit && <FitBlock fit={fit} signedOut={profile === null} />}
               <dl className="grid grid-cols-2 gap-x-4">
                 <Fact label="Due" color={left !== null && left <= 3 ? RED : undefined}>
                   {data.returnByDate ?? "—"}
