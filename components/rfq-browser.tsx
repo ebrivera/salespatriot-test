@@ -28,6 +28,7 @@ import {
 } from "@/lib/match";
 import type { PartCode } from "@/lib/match";
 import type { Feed, MatchReason, Profile, Solicitation } from "@/lib/types";
+import { scoreSolicitation } from "@/lib/score";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "sb.profile.v1";
@@ -904,6 +905,10 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                         "Match",
                         "Why this matches your parts list: exact NSN, same FSC category, or a keyword.",
                       ],
+                      [
+                        "Fit",
+                        "Rule-based bid fit 0-100 for your company: eligibility, match, deadline, competition. Open a row for the reasons.",
+                      ],
                       ["Decision", GLOSSARY.triage],
                     ] as const
                   ).map(([h, hint]) => {
@@ -1085,6 +1090,24 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                           ))}
                         </div>
                       </TableCell>
+                      <TableCell className="align-top tabular-nums">
+                        {today
+                          ? (() => {
+                              const fit = scoreSolicitation(s, account, today);
+                              return (
+                                <span
+                                  title={fit.reasons.join("\n")}
+                                  className={cn(
+                                    fit.band === "High" && "font-semibold text-navy",
+                                    fit.band === "Not eligible" && "text-muted-foreground",
+                                  )}
+                                >
+                                  {fit.score}
+                                </span>
+                              );
+                            })()
+                          : null}
+                      </TableCell>
                       <TableCell className="align-top">
                         <div className="flex gap-1">
                           {(
@@ -1122,7 +1145,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 {rows.length === 0 && (
                   <TableRow className="hover:bg-transparent">
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="py-12 text-center text-muted-foreground"
                     >
                       {pursuingOnly
@@ -1134,7 +1157,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 {rows.length > MAX_ROWS && (
                   <TableRow className="hover:bg-transparent">
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="py-4 text-center text-xs text-muted-foreground"
                     >
                       Showing the {MAX_ROWS} soonest of{" "}
