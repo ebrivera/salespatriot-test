@@ -31,3 +31,4 @@ __pycache__/
 data/digest-preview.*
 
 .env*
+data/email-preview.html
