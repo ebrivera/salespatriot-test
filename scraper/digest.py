@@ -165,59 +165,76 @@ def return_text(s: dict, day: str) -> tuple[str, str]:
 
 
 def render_html(profile: dict, hits: list[dict], issued: int, day: str, summary: dict) -> str:
-    shown, more = hits[:MAX_ROWS], len(hits) - MAX_ROWS
-    header = (
-        f"<strong>{escape(pretty_day(day))}</strong> &middot; {len(hits)} match{'' if len(hits) == 1 else 'es'}"
-        f" of {issued:,} open RFQs issued that day"
-        + (f" ({escape(reason_counts(hits))})" if hits else "")
-        + f" &middot; {escape(completeness(summary, day))}"
-    )
-    cols = ["Solicitation", "Item", "NSN", "Qty / lines", "Return by", "Why matched", "Flags"]
-    rows = []
+    """Clean, Gmail-safe digest: what this is in one line, then one compact card per RFQ."""
+    F = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;"
+    # SalesPatriot palette (from salespatriot.com): ink, navy, deep blue, olive, red.
+    INK, NAVY, BLUE, OLIVE, RED, MUTE, LINE = "#12171a", "#24366C", "#1E4974", "#697565", "#ac0000", "#5f666b", "#e3e5e8"
+    who = profile.get("company") or profile.get("name") or "your parts"
+    n = len(hits)
+    shown, more = hits[:MAX_ROWS], n - MAX_ROWS
+
+    def chip(text: str) -> str:
+        return (f'<span style="{F}display:inline-block;font-size:11px;color:{OLIVE};background:#f3f4f0;border:1px solid #dfe2d9;'
+                f'border-radius:10px;padding:1px 7px;margin:4px 4px 0 0;">{escape(text)}</span>')
+
+    cards = []
     for s in shown:
-        fsc_name = ", ".join(s.get("fscNames") or [])
-        ret, left = return_text(s, day)
-        rows.append(
-            "<tr>"
-            f'<td style="{TD}white-space:nowrap;"><a href="{escape(s["dibbsUrl"])}" style="{LINK}font-weight:600;">{escape(s["solicitation"])}</a>'
-            f'<br><span style="{MUTED}">'
-            + (f'<a href="{escape(s["pdfUrl"])}" style="{LINK}">PDF</a> &middot; ' if s.get("pdfUrl") else "")
-            + f'<a href="{escape(app_link(profile, s["solicitation"]))}" style="{LINK}">View in app</a></span></td>'
-            f'<td style="{TD}">{escape(s.get("nomenclature") or "")}'
-            + (f'<br><span style="{MUTED}">{escape(fsc_name)}</span>' if fsc_name else "")
-            + "</td>"
-            f'<td style="{TD}white-space:nowrap;">{"<br>".join(escape(n) for n in s.get("nsns") or []) or "&mdash;"}</td>'
-            f'<td style="{TD}white-space:nowrap;">{escape(qty_text(s))}</td>'
-            f'<td style="{TD}white-space:nowrap;">{escape(ret)}<br><span style="{MUTED}">{escape(left)}</span></td>'
-            f'<td style="{TD}">{escape(s["why"])}</td>'
-            f'<td style="{TD}{MUTED}">{"<br>".join(escape(f) for f in flags(s))}</td>'
-            "</tr>"
+        left = days_left(s["returnByDate"], day)
+        due = date.fromisoformat(s["returnByDate"])
+        name = (s.get("nomenclature") or "").strip().capitalize()
+        nsn = (s.get("nsns") or [""])[0]
+        cat = ", ".join(s.get("fscNames") or [])
+        meta = " · ".join(x for x in [f"NSN {nsn}" if nsn else "", cat] if x)
+        qty = s.get("totalQuantity") or 0
+        lines = s.get("lineCount") or 1
+        chips = chip(s["why"]) + "".join(chip(f) for f in flags(s))
+        urgent = f"color:{RED};" if left <= 3 else f"color:{NAVY};"
+        cards.append(
+            f'<tr><td style="padding:14px 22px;border-bottom:1px solid {LINE};border-left:1px solid {LINE};border-right:1px solid {LINE};">'
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            f'<td style="{F}vertical-align:top;">'
+            f'<div style="font-size:15px;font-weight:600;color:{INK};">{escape(name)}</div>'
+            f'<div style="font-size:12px;color:{MUTE};margin-top:2px;">{escape(meta)}</div>'
+            f'<div>{chips}</div>'
+            f'<div style="font-size:12px;margin-top:8px;"><a href="{escape(s["dibbsUrl"])}" style="color:{BLUE};font-weight:600;text-decoration:none;">{escape(s["solicitation"])} on DIBBS &#8599;</a>'
+            + (f' &nbsp;<a href="{escape(s["pdfUrl"])}" style="color:{MUTE};">PDF</a>' if s.get("pdfUrl") else "")
+            + f' &nbsp;<a href="{escape(app_link(profile, s["solicitation"]))}" style="color:{MUTE};">View in app</a></div>'
+            "</td>"
+            f'<td style="{F}vertical-align:top;text-align:right;white-space:nowrap;padding-left:16px;">'
+            f'<div style="font-size:13px;font-weight:600;{urgent}">Due {due:%b} {due.day}</div>'
+            f'<div style="font-size:12px;color:{MUTE};margin-top:2px;">{left} day{"" if left == 1 else "s"} left</div>'
+            f'<div style="font-size:12px;color:{MUTE};margin-top:2px;">Qty {qty:,}' + (f" · {lines} lines" if lines > 1 else "") + "</div>"
+            "</td></tr></table></td></tr>"
         )
     if more > 0:
-        rows.append(f'<tr><td colspan="{len(cols)}" style="{TD}{MUTED}">+{more} more</td></tr>')
-    if hits:
-        table = (
-            '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" '
-            'style="border-collapse:collapse;border:1px solid #ddd;">'
-            "<tr>" + "".join(f'<th style="{TH}">{c}</th>' for c in cols) + "</tr>"
-            + "".join(rows) + "</table>"
-        )
-    else:
-        table = f'<p style="{FONT}font-size:14px;color:#222;">No new open RFQs matched your parts on this day.</p>'
+        cards.append(f'<tr><td style="{F}padding:14px 0;font-size:13px;color:{MUTE};">'
+                     f'+ {more} more &mdash; <a href="{escape(app_link(profile))}" style="color:{INK};">see all in SalesPatriot</a></td></tr>')
+    body = ("".join(cards) if hits else
+            f'<tr><td style="{F}padding:14px 0;font-size:14px;color:{MUTE};">No new RFQs matched today.</td></tr>')
+
+    check = (summary.get("checks") or {}).get(day) or {}
+    complete = (f"All {check.get('recordsFound', 0):,} RFQs DIBBS posted that day were checked."
+                if check.get("complete") else "")
     return (
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-        f"<title>{escape(subject_line(len(hits), day, profile.get('company')))}</title></head>"
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f"<title>{escape(subject_line(n, day, profile.get('company')))}</title></head>"
         '<body style="margin:0;padding:0;background:#ffffff;">'
-        '<div style="max-width:960px;margin:0 auto;padding:20px 16px;background:#ffffff;">'
-        f'<p style="{FONT}font-size:13px;color:#555;margin:0 0 4px;">DIBBS morning digest for {escape(profile["name"])}</p>'
-        f'<p style="{FONT}font-size:14px;color:#222;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #ddd;">{header}</p>'
-        f'<p style="{FONT}margin:0 0 16px;"><a href="{escape(app_link(profile))}" style="{FONT}{BUTTON}">Open your matches in SalesPatriot &rarr;</a></p>'
-        f"{table}"
-        f'<p style="{FONT}{MUTED}margin:16px 0 0;padding-top:12px;border-top:1px solid #ddd;">'
-        'Matched on exact NSN, FSC category or keyword. '
-        f'<a href="https://www.dibbs.bsm.dla.mil/" style="{LINK}">Open each RFQ on DIBBS to quote</a> &middot; '
-        f'<a href="{escape(app_link(profile))}" style="{LINK}">Manage your parts list in SalesPatriot</a></p>'
-        "</div></body></html>"
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 16px;">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;">'
+        f'<tr><td style="{F}padding:22px 22px 20px;background:{NAVY};border-radius:8px 8px 0 0;">'
+        f'<div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#aab6d3;">DIBBS morning digest &middot; {escape(pretty_day(day))}</div>'
+        f'<div style="font-size:22px;font-weight:600;color:#ffffff;margin-top:6px;">{n} new RFQ{"" if n == 1 else "s"} for {escape(who)}</div>'
+        f'<div style="font-size:13px;color:#d5dcec;margin-top:6px;line-height:1.5;">New requests for quote posted on DIBBS (the DLA bid board) '
+        'that match this supplier&#39;s parts list, categories or keywords. Soonest deadline first.</div>'
+        f'<div style="margin-top:14px;"><a href="{escape(app_link(profile))}" style="{F}display:inline-block;background:#ffffff;color:{NAVY};'
+        'text-decoration:none;font-size:13px;font-weight:600;padding:9px 14px;border-radius:6px;">Open in SalesPatriot &rarr;</a></div>'
+        "</td></tr>"
+        f"{body}"
+        f'<tr><td style="{F}padding-top:16px;font-size:11px;color:{MUTE};line-height:1.6;">'
+        f"Matched on exact NSN, category (FSC) or keyword. {complete} "
+        f'Quote on <a href="https://www.dibbs.bsm.dla.mil/" style="color:{MUTE};">DIBBS</a> &middot; '
+        f'manage your parts list in <a href="{escape(app_link(profile))}" style="color:{MUTE};">SalesPatriot</a>.</td></tr>'
+        "</table></td></tr></table></body></html>"
     )
 
 
