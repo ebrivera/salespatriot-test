@@ -519,6 +519,10 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
         </div>
         <div className="flex flex-col items-end gap-1 text-xs text-white/80 tabular-nums">
           <span>
+            <Link href="/bids" className="font-medium text-white underline-offset-4 hover:underline">
+              My bids
+            </Link>{" "}
+            ·{" "}
             {account ? (
               <>
                 Signed in as{" "}

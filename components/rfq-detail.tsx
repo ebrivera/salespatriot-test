@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { scoreSolicitation, type BidFit, type ScoreProfile } from "@/lib/score";
+import { STATUSES, STATUS_LABELS, fetchProfile, getStatus, removeItem, setStatus, type PipelineStatus } from "@/lib/pipeline";
 
 type Enrichment = {
   fullItemName?: string | null;
@@ -94,6 +95,58 @@ function Fact({ label, children, color }: { label: string; children: React.React
         {children}
       </dd>
     </div>
+  );
+}
+
+function TrackSelect({ solicitation, data }: { solicitation: string; data: Detail }) {
+  const [pid, setPid] = useState<string | null>(null);
+  const [status, setSt] = useState<PipelineStatus | "">("");
+  useEffect(() => {
+    let alive = true;
+    fetchProfile().then((p) => {
+      if (!alive) return;
+      setPid(p.id);
+      setSt(getStatus(p.id, solicitation) ?? "");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [solicitation]);
+  const onChange = (v: string) => {
+    if (!pid) return;
+    setSt(v as PipelineStatus | "");
+    if (!v) return void removeItem(pid, solicitation);
+    setStatus(pid, solicitation, v as PipelineStatus, {
+      nomenclature: data.nomenclature ?? solicitation,
+      returnByDate: data.returnByDate ?? "",
+      dibbsUrl: data.dibbsUrl ?? "",
+      setAsideLabel: data.setAsideLabel ?? "",
+      totalQuantity: data.totalQuantity ?? 0,
+    });
+  };
+  return (
+    <label className="mt-2 flex items-center gap-2 text-xs" style={{ color: OLIVE }}>
+      Track:
+      <select
+        value={status}
+        disabled={!pid}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-7 rounded border bg-white px-1.5 text-xs"
+        style={{ color: INK }}
+      >
+        <option value="">Not tracked</option>
+        {STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {STATUS_LABELS[s]}
+          </option>
+        ))}
+      </select>
+      {status && (
+        <a href="/bids" className="underline-offset-4 hover:underline" style={{ color: NAVY }}>
+          My bids →
+        </a>
+      )}
+    </label>
   );
 }
 
@@ -193,6 +246,7 @@ export function RfqDetail({ solicitation, onClose }: { solicitation: string; onC
               {solicitation}
               {data?.nsns?.length ? ` · NSN ${data.nsns.join(", ")}` : ""}
             </p>
+            {data && <TrackSelect solicitation={solicitation} data={data} />}
           </div>
           <button
             ref={closeRef}
