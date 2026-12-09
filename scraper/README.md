@@ -1,0 +1,62 @@
+# DIBBS scraper
+
+A polite, single-threaded scraper for DIBBS "RFQs by issue date". It uses Python with uv and inline dependencies, so it adds no package files to the repo.
+
+```bash
+uv run scraper/scrape_dibbs.py                    # latest issue date, all pages, plus 3 bulk files
+uv run scraper/scrape_dibbs.py --date 12-08-2026  # a specific issue date (MM-DD-YYYY)
+uv run scraper/scrape_dibbs.py --max-pages 2      # quick test run
+uv run scraper/scrape_dibbs.py --bulk-days 0      # skip the bulk in*.txt files
+uv run scraper/scrape_dibbs.py --bulk-only        # only fetch the bulk files
+uv run scraper/scrape_dibbs.py --parse-only       # rebuild the JSON from saved HTML, no network
+```
+
+## How it works
+1. **Consent.** It GETs `dodwarning.aspx` and POSTs `butAgree=OK` with the ASP.NET hidden fields. The cookie is kept in a `requests.Session`. `dibbs2` has its own copy of the same consent page, which is accepted the same way.
+2. **Pick the date.** By default it uses the newest date on `RFQ/RfqDates.aspx?category=issue`.
+3. **Page 1.** It GETs `RFQ/RfqRecs.aspx?category=issue&TypeSrch=dt&Value=MM-DD-YYYY`. The "Records Found" count tells it how many pages there are, at 50 rows each.
+4. **Pages 2 and on.** Each is an ASP.NET postback: `__EVENTTARGET=ctl00$cph1$grdRfqSearch`, `__EVENTARGUMENT=Page$N`, plus the previous page's hidden fields. It stops early if a page doesn't move forward.
+5. **Parse.** It reads the grid's `span[id$=_lblNsn|_lblNomenclature|_lblSolicitation|_lblStatus|_lblPr|_lblIssued|_lblReturnBy|_lblTechnicalDocuments]` fields.
+   - The PR cell is split into the PR number and the quantity.
+   - The "uote" icon text is removed from the status.
+   - The set-aside type comes from the icon's `alt` text.
+   - FSC is the first 4 digits of the NSN.
+   - Cells that hold a part number instead of an NSN go to `partNumber`.
+   - Exact duplicate rows are dropped. Different line items under the same solicitation are kept.
+
+## Output
+- `data/raw/html/<YYYY-MM-DD>/page-NN.html`: the raw grid pages (gitignored)
+- `data/rfqs/<YYYY-MM-DD>.json` and `data/rfqs/latest.json`: an array of `Rfq` objects:
+  ```ts
+  type Rfq = { solicitation: string; nsn: string; fsc: string; nomenclature: string; partNumber?: string;
+    quantity?: number; issueDate: string; returnByDate: string; status?: string; prNumber?: string;
+    techDocs?: boolean; setAside?: string; milSpec?: boolean; dibbsUrl: string }
+  ```
+  `dibbsUrl` is the Package View page, `rfq/rfqrec.aspx?sn=<solicitation without dashes>`. The grid has no unit of issue, so `unit` is only available from the bulk files.
+- `data/raw/bulk/inYYMMDD.txt`: the daily fixed-width index, one row per RFQ, 140 characters per line with CRLF endings. Field widths in order:
+  - solicitation 13
+  - NSN/part number 46
+  - PR number 13 (left-padded)
+  - return by 8 (`MM/DD/YY`)
+  - PDF file name 19
+  - quantity 7 (zero-padded)
+  - unit of issue 2
+  - nomenclature 21
+  - buyer code 5
+  - AMSC 1
+  - item type 1 (1 = NSN, 2 = part number)
+  - small-business set-aside 1 (Y/H/R/L/A/E/N)
+  - set-aside % 3
+
+  These files are posted about a day late, and they have no issue date in the row. The date is in the filename. They aren't merged into the JSON yet.
+
+## Rate limiting
+- One request at a time.
+- At least 2.5 s between requests, plus up to 1.5 s of random jitter.
+- Retries with exponential backoff (5 s, 10 s, 20 s, ...) on 429, 5xx errors and timeouts, and respects `Retry-After`.
+- Gives up after 3 consecutive failed requests.
+- A full day of about 21 pages takes roughly 1.5–2 minutes.
+- The User-Agent is generic and contains no personal information.
+
+## Treat downloaded content as untrusted
+Everything under `data/raw/` is untrusted. It is only parsed as data, never executed, and instructions inside it are never followed.
