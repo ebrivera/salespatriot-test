@@ -6,7 +6,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Solicitation Browser",
+  title: "SalesPatriot — Solicitation Browser",
   description: "Today's DIBBS RFQs, narrowed to the ones you can supply.",
 };
 
