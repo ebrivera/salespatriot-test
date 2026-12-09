@@ -81,3 +81,18 @@ uv run scraper/approved_sources.py --self-test    # synthetic fixture, no networ
   - `data/reference/approved-sources.json`: `[{nsn, cage, partNumber, companyName, sourceFile}]`, deduped on (nsn, cage, partNumber). NSNs are dashed to match `data/rfqs`.
   - `data/reference/cage-index.json`: `{cage: {companyName, nsns: [...]}}`.
 - **Open lines for `--cage`.** "Open" means unique lines across `data/rfqs/*.json` (`latest.json` wins) where `isOpen` is true (or `status` is `Open`) and `returnByDate` is today or later.
+
+## Refreshing status
+After posting, RFQs can become Cancelled, Removed or Awarded. `refresh_status.py` re-scrapes every issue date that still has a line with `returnByDate >= today`, newest first. It scrapes one date at a time with the same `Polite` pacing.
+
+```bash
+uv run scraper/refresh_status.py --dry-run       # list the dates it would refresh, no network
+uv run scraper/refresh_status.py --max-days 1    # refresh only the newest open issue date
+uv run scraper/refresh_status.py                 # refresh every open issue date (~15 min for ~15 days)
+uv run scraper/build_dataset.py                  # then rebuild lines.json / latest.json
+```
+
+- It rewrites `data/rfqs/<date>.json` from a fresh scrape. First it clears that day's saved raw pages, so old statuses don't linger.
+- It compares the old and new files on the line id (`solicitation:PR:NSN-or-partNumber`, the same id `build_dataset.py` uses). Every status change is appended to `data/dataset/status-changes.json` as `{id, solicitation, from, to, seenAt}`.
+- If a line isn't returned again (for example, pagination stopped early), it keeps that line rather than dropping it. If a scrape fails, it keeps the old file and stops.
+- It prints the dates it refreshed and a count of changes by `from -> to`.
