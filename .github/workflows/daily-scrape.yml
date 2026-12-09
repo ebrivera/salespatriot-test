@@ -2,7 +2,6 @@ name: Daily DIBBS scrape
 
 on:
   schedule:
-    # Twice each weekday: ~06:00 and ~15:00 US Eastern (EST). GitHub may start scheduled runs late.
     # Hourly, every day: buyers post around the clock. Re-runs are idempotent (lines upsert on
     # solicitation:PR:NSN, per-day files are overwritten, firstSeenAt is kept), so nothing doubles.
     - cron: "7 * * * *"
