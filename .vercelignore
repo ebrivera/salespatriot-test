@@ -1,0 +1,8 @@
+notes/
+.env
+.env*
+data/raw/
+data/dataset/dibbs.db
+data/dataset/lines.json
+scraper/__pycache__/
+.claude/

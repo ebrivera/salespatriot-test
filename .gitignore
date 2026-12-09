@@ -29,3 +29,5 @@ __pycache__/
 
 # Morning digest previews (scraper/digest.py --dry-run)
 data/digest-preview.*
+
+.env*
