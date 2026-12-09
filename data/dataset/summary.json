@@ -42,6 +42,7 @@
   "duplicateIds": 0
  },
  "asOf": "2026-12-08",
+ "latestDay": "2026-12-08",
  "days": {
   "2026-12-01": 1529,
   "2026-12-02": 1345,
@@ -56,6 +57,7 @@
  "requirementLines": 355,
  "solicitations": 8669,
  "openSolicitations": 7848,
+ "newSolicitations": 885,
  "linesJoinedToBulk": 3725,
  "byStatus": {
   "open": 8719,

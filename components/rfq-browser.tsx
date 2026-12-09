@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { PartsList } from "@/components/parts-list";
+import { useStored } from "@/components/use-stored";
 import {
   Table,
   TableBody,
@@ -16,13 +18,18 @@ import {
   SAMPLE_PROFILE,
   daysUntil,
   isProfileEmpty,
-  matchReasons,
+  matchSolicitation,
   parseList,
+  parseNsnList,
 } from "@/lib/match";
-import type { Feed, Profile, Solicitation } from "@/lib/types";
+import type { Feed, MatchReason, Profile, Solicitation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "sb.profile.v1";
+const PARTS_KEY = "sb.parts.v1"; // raw pasted parts list text
+const TRIAGE_KEY = "sb.triage.v1"; // solicitation # -> "pursue" | "skip"
+
+type Triage = Record<string, "pursue" | "skip">;
 const DUE_SOON_DAYS = 3;
 const MAX_ROWS = 300; // render cap; the count above is always the full total
 
@@ -62,6 +69,9 @@ const GLOSSARY = {
   firstArticle: "You must pass a sample or lot test before the full order: extra cost and time.",
   returnBy: "The quote deadline. After this date you can't bid.",
   rfqType: "Automated (T) RFQs are small, system-generated buys; manual (Q/U) are handled by a buyer.",
+  parts: "Paste the NSN column from your spreadsheet (dashes optional) to see only solicitations for parts you make.",
+  triage: "Mark each solicitation Pursue or Skip; skipped ones hide so tomorrow you only see what's left to decide.",
+  isNew: "Solicitations that first appeared in the latest day of data, so you don't re-read what you saw yesterday.",
 };
 
 const SET_ASIDE_OPTIONS = [
@@ -112,7 +122,13 @@ function flags(s: Solicitation): string[] {
 
 export function RfqBrowser({ feed }: { feed: Feed }) {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
+  const [partsText, setPartsText] = useStored(PARTS_KEY, "");
+  const [triage, setTriage] = useStored<Triage>(TRIAGE_KEY, {});
   const [matchesOnly, setMatchesOnly] = useState(true);
+  const newTotal = useMemo(() => feed.solicitations.filter((s) => s.isOpen && s.isNew).length, [feed.solicitations]);
+  const [newOnly, setNewOnly] = useState(newTotal > 0);
+  const [pursuingOnly, setPursuingOnly] = useState(false);
+  const [showSkipped, setShowSkipped] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -128,22 +144,46 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
   }, []);
 
   const updateProfile = (next: Profile) => {
-    setProfile(next);
-    writeProfile(next);
+    // NSNs live in the parts list; the profile keeps keywords and FSCs.
+    if (next.nsns.length) setPartsText(next.nsns.join("\n"));
+    else if (isProfileEmpty(next)) setPartsText("");
+    const kept = { ...next, nsns: [] };
+    setProfile(kept);
+    writeProfile(kept);
   };
 
-  const hasProfile = !isProfileEmpty(profile);
+  const parsed = useMemo(() => parseNsnList(partsText), [partsText]);
+  // Older saved profiles may still hold NSNs; count them alongside the parts list.
+  const effective = useMemo<Profile>(
+    () => ({ ...profile, nsns: [...new Set([...parsed.nsns, ...profile.nsns])] }),
+    [profile, parsed.nsns],
+  );
+  const hasProfile = !isProfileEmpty(effective);
+
+  const setDecision = (id: string, d: "pursue" | "skip") =>
+    setTriage((t) => {
+      const next = { ...t };
+      if (next[id] === d) delete next[id];
+      else next[id] = d;
+      return next;
+    });
   const pool = useMemo(
     () => feed.solicitations.filter((s) => showClosed || s.isOpen),
     [feed.solicitations, showClosed],
   );
   const openCount = useMemo(() => feed.solicitations.filter((s) => s.isOpen).length, [feed.solicitations]);
 
-  const rows = useMemo(() => {
+  // Everything except the triage view: matches, new, filters and search.
+  const base = useMemo(() => {
     const q = query.trim().toLowerCase();
     return pool
-      .map((s) => ({ s, reasons: hasProfile ? matchReasons(s, profile) : [] }))
-      .filter(({ reasons }) => !hasProfile || !matchesOnly || reasons.length > 0)
+      .map((s) => ({ s, reasons: hasProfile ? matchSolicitation(s, effective).reasons : ([] as MatchReason[]) }))
+      .filter(({ s, reasons }) => {
+        if (pursuingOnly) return triage[s.solicitation] === "pursue"; // your shortlist, regardless of match/new
+        if (hasProfile && matchesOnly && reasons.length === 0) return false;
+        if (newOnly && !s.isNew) return false;
+        return true;
+      })
       .filter(({ s }) => {
         const f = filters;
         if (f.setAsides.length && !f.setAsides.includes(s.setAsideLabel ?? "")) return false;
@@ -163,7 +203,12 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               .includes(q),
       )
       .sort((a, b) => a.s.returnByDate.localeCompare(b.s.returnByDate));
-  }, [pool, profile, hasProfile, matchesOnly, query, filters, today]);
+  }, [pool, effective, hasProfile, matchesOnly, newOnly, pursuingOnly, triage, query, filters, today]);
+
+  const skippedCount = base.filter(({ s }) => triage[s.solicitation] === "skip").length;
+  const rows = showSkipped ? base : base.filter(({ s }) => triage[s.solicitation] !== "skip");
+  const pursuingCount = pool.filter((s) => triage[s.solicitation] === "pursue").length;
+  const newCount = pool.filter((s) => s.isNew).length;
 
   // Category choices: every FSC name in the data, most common first.
   const categories = useMemo(() => {
@@ -179,8 +224,8 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
   };
 
   const matchCount = useMemo(
-    () => (hasProfile ? pool.filter((s) => matchReasons(s, profile).length).length : 0),
-    [pool, profile, hasProfile],
+    () => (hasProfile ? pool.filter((s) => matchSolicitation(s, effective).matched).length : 0),
+    [pool, effective, hasProfile],
   );
 
   return (
@@ -195,7 +240,19 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
       </header>
 
       <div className="flex flex-1 flex-col md:flex-row">
-        <ProfilePanel profile={profile} onChange={updateProfile} />
+        <ProfilePanel
+          profile={profile}
+          onChange={updateProfile}
+          parts={
+            <PartsList
+              text={partsText}
+              parsed={parsed}
+              onChange={setPartsText}
+              hint={<Hint text={GLOSSARY.parts} />}
+            />
+          }
+          hasAnything={hasProfile}
+        />
 
         <main className="min-w-0 flex-1 px-6 py-8">
           <section className="mb-8">
@@ -213,9 +270,9 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               )}
             </p>
             <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">How to use:</span> add what you supply on
-              the left, narrow with the filters, then open a solicitation on DIBBS to quote. One row per
-              solicitation, soonest deadline first.
+              <span className="font-medium text-foreground">How to use:</span> paste your NSNs on the
+              left, check what&apos;s new since yesterday, mark each row Pursue or Skip, then open the ones
+              you pursue on DIBBS to quote. One row per solicitation, soonest deadline first.
             </p>
           </section>
 
@@ -296,13 +353,30 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
             </FilterRow>
           </div>
 
+          <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="w-24 shrink-0 text-muted-foreground">
+              Show
+              <Hint text={GLOSSARY.triage} />
+            </span>
+            <Chip active={newOnly} onClick={() => setNewOnly(!newOnly)}>
+              New since yesterday ({newCount.toLocaleString()})
+            </Chip>
+            <Hint text={GLOSSARY.isNew} />
+            <Chip active={pursuingOnly} onClick={() => setPursuingOnly(!pursuingOnly)}>
+              Pursuing ({pursuingCount.toLocaleString()})
+            </Chip>
+            <Chip active={showSkipped} onClick={() => setShowSkipped(!showSkipped)}>
+              Show skipped ({skippedCount.toLocaleString()})
+            </Chip>
+          </div>
+
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {hasProfile && (
               <Segmented
                 value={matchesOnly ? "matches" : "all"}
                 onChange={(v) => setMatchesOnly(v === "matches")}
                 options={[
-                  { value: "matches", label: "Matches only" },
+                  { value: "matches", label: "Matches my parts" },
                   { value: "all", label: "All" },
                 ]}
               />
@@ -343,7 +417,8 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                       ["Lines / Qty", "Line items in this solicitation · total quantity requested."],
                       ["Return by", GLOSSARY.returnBy],
                       ["Flags", "Set-aside, testing requirements, tech docs, and the same NSN in other solicitations."],
-                      ["Match", "Why this matches what you supply."],
+                      ["Match", "Why this matches your parts list: exact NSN, same FSC category, or a keyword."],
+                      ["Decision", GLOSSARY.triage],
                     ] as const
                   ).map(([h, hint]) => (
                     <TableHead
@@ -363,8 +438,15 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 {rows.slice(0, MAX_ROWS).map(({ s, reasons }) => {
                   const left = today ? daysUntil(s.returnByDate, today) : null;
                   const dueSoon = s.isOpen && left !== null && left <= DUE_SOON_DAYS;
+                  const decision = triage[s.solicitation];
                   return (
-                    <TableRow key={s.solicitation} className={cn(!s.isOpen && "text-muted-foreground")}>
+                    <TableRow
+                      key={s.solicitation}
+                      className={cn(
+                        (!s.isOpen || decision === "skip") && "text-muted-foreground",
+                        decision === "skip" && "opacity-60",
+                      )}
+                    >
                       <TableCell className="align-top">
                         <a
                           href={s.dibbsUrl}
@@ -374,6 +456,11 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                         >
                           {s.solicitation} ↗
                         </a>
+                        {s.isNew && (
+                          <span className="ml-1.5 rounded-sm bg-foreground px-1 py-px text-[10px] font-medium text-white">
+                            New
+                          </span>
+                        )}
                         <div className="text-xs text-muted-foreground">
                           {s.rfqKind && s.rfqKind !== "other" ? s.rfqKind : ""}
                           {!s.isOpen && ` · ${s.status}`}
@@ -423,11 +510,43 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                         <div className="flex flex-wrap gap-1">
                           {reasons.map((r) => (
                             <span
-                              key={r}
-                              className="rounded-sm border border-olive/30 bg-olive-wash px-1.5 py-px text-[11px] whitespace-nowrap text-olive"
+                              key={r.label}
+                              className={cn(
+                                "rounded-sm border px-1.5 py-px text-[11px] whitespace-nowrap",
+                                r.kind === "nsn" && "border-olive bg-olive font-medium text-white",
+                                r.kind === "fsc" && "border-olive/30 bg-olive-wash text-olive",
+                                r.kind === "keyword" && "text-muted-foreground",
+                              )}
                             >
-                              {r}
+                              {r.label}
                             </span>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <div className="flex gap-1">
+                          {(
+                            [
+                              ["pursue", "Pursue"],
+                              ["skip", "Skip"],
+                            ] as const
+                          ).map(([d, label]) => (
+                            <button
+                              key={d}
+                              type="button"
+                              aria-pressed={decision === d}
+                              onClick={() => setDecision(s.solicitation, d)}
+                              className={cn(
+                                "h-6 rounded-md border px-2 text-[11px] transition-colors",
+                                decision === d
+                                  ? d === "pursue"
+                                    ? "border-olive bg-olive text-white"
+                                    : "border-foreground bg-foreground text-white"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {label}
+                            </button>
                           ))}
                         </div>
                       </TableCell>
@@ -436,14 +555,16 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 })}
                 {rows.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                      No matches. Try removing a filter{hasProfile ? " or switching to All" : ""}.
+                    <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
+                      {pursuingOnly
+                        ? "Nothing marked Pursue yet. Turn off Pursuing and mark rows you want to quote."
+                        : `No matches. Try removing a filter${newOnly ? ", turning off New since yesterday" : ""}${hasProfile ? " or switching to All" : ""}.`}
                     </TableCell>
                   </TableRow>
                 )}
                 {rows.length > MAX_ROWS && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={7} className="py-4 text-center text-xs text-muted-foreground">
+                    <TableCell colSpan={8} className="py-4 text-center text-xs text-muted-foreground">
                       Showing the {MAX_ROWS} soonest of {rows.length.toLocaleString()}. Add a filter to narrow down.
                     </TableCell>
                   </TableRow>
@@ -457,11 +578,20 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
   );
 }
 
-function ProfilePanel({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
+function ProfilePanel({
+  profile,
+  onChange,
+  parts,
+  hasAnything,
+}: {
+  profile: Profile;
+  onChange: (p: Profile) => void;
+  parts: React.ReactNode;
+  hasAnything: boolean;
+}) {
   const fields: { key: keyof Profile; label: string; hint: string }[] = [
     { key: "keywords", label: "Keywords", hint: "bolt, gasket, connector" },
     { key: "fscs", label: "FSCs", hint: "5305, 5306" },
-    { key: "nsns", label: "NSNs", hint: "Paste from your spreadsheet" },
   ];
 
   return (
@@ -470,6 +600,7 @@ function ProfilePanel({ profile, onChange }: { profile: Profile; onChange: (p: P
       <p className="mt-1 text-xs text-muted-foreground">Saved in this browser.</p>
 
       <div className="mt-6 space-y-5">
+        {parts}
         {fields.map(({ key, label, hint }) => (
           <ListField
             key={key}
@@ -489,7 +620,7 @@ function ProfilePanel({ profile, onChange }: { profile: Profile; onChange: (p: P
         >
           Try a fastener supplier
         </button>
-        {!isProfileEmpty(profile) && (
+        {hasAnything && (
           <button
             type="button"
             onClick={() => onChange(EMPTY_PROFILE)}
