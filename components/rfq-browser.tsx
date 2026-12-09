@@ -19,9 +19,12 @@ import {
   daysUntil,
   isProfileEmpty,
   matchSolicitation,
+  matchesPartCode,
+  parsePartCodes,
   parseList,
   parseNsnList,
 } from "@/lib/match";
+import type { PartCode } from "@/lib/match";
 import type { Feed, MatchReason, Profile, Solicitation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -71,6 +74,12 @@ const GLOSSARY = {
   rfqType: "Automated (T) RFQs are small, system-generated buys; manual (Q/U) are handled by a buyer.",
   parts: "Paste the NSN column from your spreadsheet (dashes optional) to see only solicitations for parts you make.",
   triage: "Mark each solicitation Pursue or Skip; skipped ones hide so tomorrow you only see what's left to decide.",
+  partCodes:
+    "Paste one or many codes. 2 digits = supply group (53 = hardware), 4 = class (5305 = screws), 9 = NIIN, 13 = exact NSN.",
+  office: "The DLA buying office, from the start of the solicitation number (e.g. SPE4A6).",
+  quantity: "Total quantity requested across all lines of the solicitation.",
+  issued: "The day DLA posted the solicitation.",
+  partNumber: "Search manufacturer part numbers, useful for solicitations that have no NSN.",
   isNew: "Solicitations that first appeared in the latest day of data, so you don't re-read what you saw yesterday.",
 };
 
@@ -83,6 +92,12 @@ const SET_ASIDE_OPTIONS = [
 ];
 
 type Filters = {
+  codes: PartCode[];
+  office: string; // solicitation prefix, "" = any
+  qtyMin: string;
+  qtyMax: string;
+  issuedWithin: number; // latest N issue days, 0 = any
+  partNumber: string;
   setAsides: string[];
   category: string; // FSC name, "" = any
   dueWithin: number; // days, 0 = any
@@ -92,6 +107,12 @@ type Filters = {
 };
 
 const NO_FILTERS: Filters = {
+  codes: [],
+  office: "",
+  qtyMin: "",
+  qtyMax: "",
+  issuedWithin: 0,
+  partNumber: "",
   setAsides: [],
   category: "",
   dueWithin: 0,
@@ -101,6 +122,8 @@ const NO_FILTERS: Filters = {
 };
 
 const isFiltered = (f: Filters) => JSON.stringify(f) !== JSON.stringify(NO_FILTERS);
+
+const officeOf = (s: Solicitation) => s.solicitation.split("-")[0];
 
 const titleCase = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -173,6 +196,24 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
   );
   const openCount = useMemo(() => feed.solicitations.filter((s) => s.isOpen).length, [feed.solicitations]);
 
+  // Latest N issue days in the data, for the "Issued" filter.
+  const issuedDays = useMemo(() => {
+    const all = feed.days.length ? feed.days : [...new Set(feed.solicitations.map((s) => s.issueDate))].sort();
+    return filters.issuedWithin ? all.slice(-filters.issuedWithin) : all;
+  }, [feed.days, feed.solicitations, filters.issuedWithin]);
+
+  const offices = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of pool) counts.set(officeOf(s), (counts.get(officeOf(s)) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [pool]);
+
+  const fscName = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of feed.solicitations) s.fscs.forEach((f, i) => s.fscNames[i] && m.set(f, s.fscNames[i]));
+    return m;
+  }, [feed.solicitations]);
+
   // Everything except the triage view: matches, new, filters and search.
   const base = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -186,6 +227,15 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
       })
       .filter(({ s }) => {
         const f = filters;
+        if (f.codes.length && !f.codes.some((c) => matchesPartCode(s, c))) return false;
+        if (f.office && officeOf(s) !== f.office) return false;
+        if (f.qtyMin && s.totalQuantity < Number(f.qtyMin)) return false;
+        if (f.qtyMax && s.totalQuantity > Number(f.qtyMax)) return false;
+        if (f.issuedWithin && !issuedDays.includes(s.issueDate)) return false;
+        if (f.partNumber) {
+          const pn = f.partNumber.trim().toLowerCase();
+          if (pn && !s.partNumbers.some((p) => p.toLowerCase().includes(pn))) return false;
+        }
         if (f.setAsides.length && !f.setAsides.includes(s.setAsideLabel ?? "")) return false;
         if (f.category && !s.fscNames.includes(f.category)) return false;
         if (f.rfqKind && s.rfqKind !== f.rfqKind) return false;
@@ -203,7 +253,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               .includes(q),
       )
       .sort((a, b) => a.s.returnByDate.localeCompare(b.s.returnByDate));
-  }, [pool, effective, hasProfile, matchesOnly, newOnly, pursuingOnly, triage, query, filters, today]);
+  }, [pool, effective, hasProfile, matchesOnly, newOnly, pursuingOnly, triage, query, filters, today, issuedDays]);
 
   const skippedCount = base.filter(({ s }) => triage[s.solicitation] === "skip").length;
   const rows = showSkipped ? base : base.filter(({ s }) => triage[s.solicitation] !== "skip");
@@ -291,6 +341,86 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
           />
 
           <div className="mb-4 space-y-3 border-y py-4 text-xs">
+            <FilterRow label="Part codes" hint={GLOSSARY.partCodes}>
+              <PartCodeInput
+                codes={filters.codes}
+                onChange={(codes) => setFilter("codes", codes)}
+                describe={(c) =>
+                  c.level === "group"
+                    ? `Group ${c.code}`
+                    : c.level === "class"
+                      ? `Class ${c.code}${fscName.get(c.code) ? ` ${titleCase(fscName.get(c.code)!.split(",")[0])}` : ""}`
+                      : c.level === "niin"
+                        ? `NIIN ${c.code}`
+                        : `NSN ${c.code}`
+                }
+              />
+            </FilterRow>
+
+            <FilterRow label="Buying office" hint={GLOSSARY.office}>
+              <select
+                value={filters.office}
+                onChange={(e) => setFilter("office", e.target.value)}
+                aria-label="Buying office"
+                className="h-7 w-full max-w-72 rounded-md border bg-transparent px-1.5"
+              >
+                <option value="">Any office</option>
+                {offices.map(([o, n]) => (
+                  <option key={o} value={o}>
+                    {o} ({n.toLocaleString()})
+                  </option>
+                ))}
+              </select>
+            </FilterRow>
+
+            <FilterRow label="Quantity" hint={GLOSSARY.quantity}>
+              <input
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={filters.qtyMin}
+                onChange={(e) => setFilter("qtyMin", e.target.value)}
+                placeholder="Min"
+                aria-label="Minimum quantity"
+                className="h-7 w-24 rounded-md border bg-transparent px-2"
+              />
+              <span aria-hidden>to</span>
+              <input
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={filters.qtyMax}
+                onChange={(e) => setFilter("qtyMax", e.target.value)}
+                placeholder="Max"
+                aria-label="Maximum quantity"
+                className="h-7 w-24 rounded-md border bg-transparent px-2"
+              />
+            </FilterRow>
+
+            <FilterRow label="Issued" hint={GLOSSARY.issued}>
+              {(
+                [
+                  [1, "Latest day"],
+                  [3, "Last 3 days"],
+                  [0, "All"],
+                ] as const
+              ).map(([d, label]) => (
+                <Chip key={d} active={filters.issuedWithin === d} onClick={() => setFilter("issuedWithin", d)}>
+                  {label}
+                </Chip>
+              ))}
+            </FilterRow>
+
+            <FilterRow label="Part number" hint={GLOSSARY.partNumber}>
+              <input
+                value={filters.partNumber}
+                onChange={(e) => setFilter("partNumber", e.target.value)}
+                placeholder="e.g. MS35338"
+                aria-label="Part number"
+                className="h-7 w-full max-w-72 rounded-md border bg-transparent px-2"
+              />
+            </FilterRow>
+
             <FilterRow label="Set-aside" hint={GLOSSARY.setAside}>
               {SET_ASIDE_OPTIONS.map((o) => (
                 <Chip
@@ -715,6 +845,76 @@ function Segmented({
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+// Paste or type many part codes; each becomes a removable chip showing its level.
+function PartCodeInput({
+  codes,
+  onChange,
+  describe,
+}: {
+  codes: PartCode[];
+  onChange: (codes: PartCode[]) => void;
+  describe: (c: PartCode) => string;
+}) {
+  const [text, setText] = useState("");
+  const [invalid, setInvalid] = useState<string[]>([]);
+  const add = (raw: string) => {
+    if (!raw.trim()) return;
+    const parsed = parsePartCodes(raw);
+    const seen = new Set(codes.map((c) => `${c.level}:${c.code}`));
+    onChange([...codes, ...parsed.codes.filter((c) => !seen.has(`${c.level}:${c.code}`))]);
+    setInvalid(parsed.invalid);
+    setText("");
+  };
+  return (
+    <div className="flex w-full max-w-xl flex-1 flex-col gap-1.5">
+      <div className="flex gap-1.5">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add(text);
+            }
+          }}
+          onPaste={(e) => {
+            e.preventDefault();
+            add(`${text} ${e.clipboardData.getData("text")}`);
+          }}
+          placeholder="53, 5305, 5305-00-123-4567 …"
+          aria-label="Part codes: group, class, NIIN or NSN"
+          className="h-7 min-w-0 flex-1 rounded-md border bg-transparent px-2"
+        />
+        <button type="button" onClick={() => add(text)} className="h-7 rounded-md border px-2.5">
+          Add
+        </button>
+      </div>
+      {codes.length > 0 && (
+        <ul className="flex flex-wrap gap-1" aria-label="Part codes in use">
+          {codes.map((c) => (
+            <li key={`${c.level}:${c.code}`} className="inline-flex h-6 items-center gap-1 rounded-md border pl-2">
+              {describe(c)}
+              <button
+                type="button"
+                onClick={() => onChange(codes.filter((x) => x !== c))}
+                aria-label={`Remove ${describe(c)}`}
+                className="px-1.5 text-muted-foreground hover:text-foreground"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {invalid.length > 0 && (
+        <p className="text-muted-foreground" role="status">
+          Not a code: {invalid.slice(0, 5).join(", ")}. Use 2, 4, 9 or 13 digits.
+        </p>
+      )}
     </div>
   );
 }

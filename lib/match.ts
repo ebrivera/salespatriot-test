@@ -99,3 +99,43 @@ export function daysUntil(isoDate: string, today: Date): number {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((due.getTime() - start.getTime()) / 86_400_000);
 }
+
+// A code typed into the part-code filter. Its length says how specific it is:
+// 2 digits = supply group (FSG), 4 = supply class (FSC), 9 = NIIN (last 9 of the NSN), 13 = exact NSN.
+export type PartCode = { level: "group" | "class" | "niin" | "nsn"; code: string };
+
+const LEVEL_BY_LENGTH: Record<number, PartCode["level"]> = { 2: "group", 4: "class", 9: "niin", 13: "nsn" };
+
+// Many codes at once, separated by commas, spaces, tabs or new lines. Dashes are optional.
+export function parsePartCodes(text: string): { codes: PartCode[]; invalid: string[] } {
+  const codes = new Map<string, PartCode>();
+  const invalid: string[] = [];
+  for (const cell of text.split(/[\n,;\t|]+/).map((c) => c.trim()).filter(Boolean)) {
+    const whole = normalizeNsn(cell); // "5305 00 123 4567" is one NSN, not four codes
+    const tokens = whole ? [whole] : cell.split(/\s+/);
+    for (const t of tokens) {
+      const d = t.replace(/[.\-‐-―]/g, "");
+      const level = /^\d+$/.test(d) ? LEVEL_BY_LENGTH[d.length] : undefined;
+      if (!level) {
+        invalid.push(t);
+        continue;
+      }
+      const code = level === "nsn" ? normalizeNsn(d)! : d;
+      codes.set(`${level}:${code}`, { level, code });
+    }
+  }
+  return { codes: [...codes.values()], invalid };
+}
+
+export function matchesPartCode(s: Solicitation, c: PartCode): boolean {
+  switch (c.level) {
+    case "group":
+      return s.fscs.some((f) => f.startsWith(c.code)) || s.nsns.some((n) => n.startsWith(c.code));
+    case "class":
+      return s.fscs.includes(c.code) || s.nsns.some((n) => n.startsWith(c.code));
+    case "niin":
+      return s.nsns.some((n) => digits(n).slice(4) === c.code);
+    case "nsn":
+      return s.nsns.includes(c.code);
+  }
+}
