@@ -1,10 +1,10 @@
 name: Daily DIBBS scrape
 
 on:
-  schedule:
-    # Hourly, every day: buyers post around the clock. Re-runs are idempotent (lines upsert on
-    # solicitation:PR:NSN, per-day files are overwritten, firstSeenAt is kept), so nothing doubles.
-    - cron: "7 * * * *"
+  # Schedule is off (demo project); run it by hand. In production, re-enable hourly, every day:
+  #   schedule: [{cron: "7 * * * *"}]
+  # Re-runs are idempotent (lines upsert on solicitation:PR:NSN, per-day files are overwritten,
+  # firstSeenAt is kept), so nothing doubles.
   workflow_dispatch:
     inputs:
       date:
