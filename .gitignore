@@ -32,3 +32,4 @@ data/digest-preview.*
 
 .env*
 data/email-preview.html
+data/state/*.db

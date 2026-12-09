@@ -32,6 +32,9 @@ from html import escape
 from urllib.parse import quote
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import state  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DATASET = ROOT / "data" / "dataset"
 PREVIEW = ROOT / "data" / "digest-preview"
@@ -298,6 +301,9 @@ def main() -> int:
     day = args.day or max(s["issueDate"] for s in solicitations)
 
     hits, issued = select(solicitations, profile, day)
+    pid = args.profile.stem
+    seen = state.already_sent(pid, [h["solicitation"] for h in hits], "new")
+    hits = [h for h in hits if h["solicitation"] not in seen]  # hourly runs never repeat an RFQ
     subject = subject_line(len(hits), day, profile.get("company"))
     html = render_html(profile, hits, issued, day, summary)
     text = render_text(profile, hits, issued, day, summary)
@@ -314,7 +320,11 @@ def main() -> int:
         args.to = [profile["notifyEmail"]]
     if not args.sender or not args.to:
         ap.error("--from and at least one --to are required unless --dry-run")
+    if not hits:
+        print(f"nothing new for {pid}; not sending")
+        return 0
     message_id = send(args.sender, args.to, subject, html, text, args.region)
+    state.mark_sent(pid, [h["solicitation"] for h in hits], "new")
     print(f"sent: {subject} -> {', '.join(args.to)} (SES MessageId {message_id})")
     return 0
 

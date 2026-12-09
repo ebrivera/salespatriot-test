@@ -148,3 +148,12 @@ DIBBS shows **no dollar values**, only quantities. An estimate would need past a
 Schedule: twice each weekday (morning and mid-afternoon Eastern), since DIBBS posts during the day.
 Each run writes a `ScrapeRun`. If `rowsParsed != rowsExpected` or the run fails, alert (email or Slack)
 and keep showing the last good data with its "as of" time.
+
+## State tables (scraper/state.py, `data/state/state.db`)
+
+| Table | Columns | Key | Purpose |
+|---|---|---|---|
+| `sent` | `profile_id, solicitation, kind, sent_at` | `(profile_id, solicitation, kind)` | What we already emailed. `kind` is `new` (digest) or `due-5`/`due-3`/`due-2`/`due-1` (reminders). `INSERT OR IGNORE` makes each send exactly-once, so hourly digest runs never repeat an RFQ. |
+| `pipeline` | `profile_id, solicitation, status, updated_at` | `(profile_id, solicitation)` | Which RFQs each customer is working. `status` in `watching, drafting, bidding, submitted, no_bid`. Only `drafting`/`bidding` get deadline reminders (scraper/reminders.py: one combined email per customer per day). |
+
+Production: same tables in Postgres, shared by the web app (writes pipeline) and the hourly job (reads it, writes sent).
