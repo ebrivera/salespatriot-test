@@ -324,11 +324,6 @@ def test_main_bulk_join_skips_requirements(tmp_root):
     assert summary["linesJoinedToBulk"] == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Bug: the bulk join in main() is keyed on (solicitation, PR) only, so when one PR holds several "
-    "NSNs the last bulk row wins and every line on that PR gets its unit of issue. The key should "
-    "include the NSN/part number, like the line id does."
-))
 def test_main_bulk_join_two_nsns_same_pr(tmp_root):
     days = two_days()
     bulk = [
