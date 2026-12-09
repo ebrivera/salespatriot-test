@@ -1,0 +1,773 @@
+[
+  {
+    "solicitation": "SPE2DS-27-T-3280",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:33+00:00",
+    "fullItemName": "APPLICATOR,DISPOSABLE HYDRAFLOCK 6 IN STERILE ULTRAFINE FLOCK SWAB WITH POLYSTYRENE HANDLE WITH BREAKPOINT AT 100 MM, 50S",
+    "deliveryDays": 20,
+    "fobPoint": "DESTINATION",
+    "packagingRequirements": "WILL BE PACKAGED IN ACCORDANCE WITH ASTM D3951.",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "7K139",
+      "52127",
+      "0PMN3"
+    ],
+    "requiredPartNumbers": [
+      "928902",
+      "25-3317-H",
+      "HDW253317H"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RA001",
+      "RP001",
+      "RQ011",
+      "RS023",
+      "RD003"
+    ],
+    "setAside": null,
+    "notes": "Supplies are of domestic origin unless otherwise indicated.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE2DS-27-T-3283",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:34+00:00",
+    "fullItemName": "NEEDLE,SUTURE STAINLESS STEEL, NON-STERILE KEITH STRAIGHT ABDOMINAL NEEDLE, 2 7/8 INCH; TRIANGULAR POINT; 12 IN A BOX, DIMENSIONS, .92MM X 76MM",
+    "deliveryDays": 20,
+    "fobPoint": "DESTINATION",
+    "packagingRequirements": "WILL BE PACKAGED IN ACCORDANCE WITH ASTM D3951.",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "4PG41",
+      "7X960"
+    ],
+    "requiredPartNumbers": [
+      "000466",
+      "08827-2 7/8"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RD003",
+      "RP001",
+      "RQ011"
+    ],
+    "setAside": null,
+    "notes": "Quotes must be submitted via DLA Internet Bid Board System (DIBBS).",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE2DS-27-T-3291",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:32+00:00",
+    "fullItemName": "WICK, EAR; DESIGNED TO MEET THE SURGEON'S NEED IN OTOLARYNGOLOGY SURGERY; NON-LINING/NON-ADHERENT TREAT OTITIS ESTERNAL, STERILE, LATEX-FREE, HIGH ABSORBENCY, NON-TRAUMTIC, VIRTUALLY LINT FREE, COMPRESSED; NOT MADE WITH NATURAL RUBBER LATEX",
+    "deliveryDays": 5,
+    "fobPoint": "DESTINATION",
+    "packagingRequirements": "PACKAGING DATA - MIL-STD-2073-1E",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "64374"
+    ],
+    "requiredPartNumbers": [
+      "30-048"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [],
+    "setAside": "NOT A SMALL BUSINESS SET-ASIDE",
+    "notes": "",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE4A0-27-T-0936",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:31+00:00",
+    "fullItemName": "CALIBRATOR,THERMOMETER",
+    "deliveryDays": 5,
+    "fobPoint": "ORIGIN",
+    "packagingRequirements": "MIL-STD-2073-1E, medical marking standard",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "0M4S4",
+      "05CJ3"
+    ],
+    "requiredPartNumbers": [
+      "06138-000",
+      "06138-000"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RQ011",
+      "IP025",
+      "IP056"
+    ],
+    "setAside": "IS NOT A SMALL BUSINESS SET-ASIDE",
+    "notes": "",
+    "confidence": 0.95
+  },
+  {
+    "solicitation": "SPE4A5-27-T-4390",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:32+00:00",
+    "fullItemName": "RING, SEALING, SHAFT, VALVE",
+    "deliveryDays": 153,
+    "fobPoint": "origin",
+    "packagingRequirements": null,
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [
+      "64547"
+    ],
+    "requiredPartNumbers": [
+      "96266"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RD002",
+      "RD004",
+      "RP001",
+      "RQ011",
+      "RQ017"
+    ],
+    "setAside": null,
+    "notes": "Delivery required 153 days after award.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE4A6-27-Q-0399",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:30+00:00",
+    "fullItemName": "PLUG, PROTECTIVE, DUST AND MOISTURE SEAL",
+    "deliveryDays": 253,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [
+      "31442"
+    ],
+    "requiredPartNumbers": [
+      "1G04444H01"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RD003",
+      "RP001",
+      "RQ011",
+      "RT001"
+    ],
+    "setAside": "is not a small business set-aside",
+    "notes": "Total Quantity: 20 + 17 units",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE4A6-27-Q-0401",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:29+00:00",
+    "fullItemName": "CABLE ASSEMBLY,POWER,ELECTRICAL",
+    "deliveryDays": 192,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "CMMC Level 2",
+      "ISO 9001:2015"
+    ],
+    "setAside": null,
+    "notes": null,
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE4A6-27-Q-0408",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:30+00:00",
+    "fullItemName": "SCREW, MACHINE",
+    "deliveryDays": 180,
+    "fobPoint": "origin",
+    "packagingRequirements": "PKGING DATA - MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [
+      "MS27039C1-11"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "IAW BASIC NON GOVT STD NASM27039",
+      "RQ006",
+      "RQ011",
+      "RQ017",
+      "RT001"
+    ],
+    "setAside": null,
+    "notes": "Domestic origin unless otherwise indicated.",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE4A6-27-T-241V",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:32+00:00",
+    "fullItemName": "INSULATION SLEEVING,ELECTRICAL",
+    "deliveryDays": 20,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "ISO 9001:2015",
+      "MIL-STD-1916"
+    ],
+    "setAside": null,
+    "notes": "Qualifying items must comply with specified standards.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE4A6-27-T-242P",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:31+00:00",
+    "fullItemName": "PIN,EXPANDING GRIP",
+    "deliveryDays": 38,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RP001",
+      "RQ011",
+      "RQ032",
+      "RQ001",
+      "RD002",
+      "RD005"
+    ],
+    "setAside": "IS NOT A SMALL BUSINESS SET-ASIDE",
+    "notes": "Need Ship Date: 01/23/2027",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE4A7-27-Q-0301",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:29+00:00",
+    "fullItemName": "SEAT,AIRCRAFT",
+    "deliveryDays": 211,
+    "fobPoint": "origin",
+    "packagingRequirements": "WILL BE PACKAGED IN ACCORDANCE WITH ASTM D3951.",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [
+      "3L2L3"
+    ],
+    "requiredPartNumbers": [
+      "KHB2016003-10"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RQ017",
+      "RC001",
+      "RP001",
+      "RQ001",
+      "RQ002",
+      "RQ009",
+      "RQ011"
+    ],
+    "setAside": null,
+    "notes": "Prices quoted are Firm Fixed Price.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7L1-27-Q-0287",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:30+00:00",
+    "fullItemName": "GEAR AND SHAFT ASSEMBLY, BEVEL",
+    "deliveryDays": 169,
+    "fobPoint": "destination",
+    "packagingRequirements": "PKGING DATA-QUP:001 WILL BE PACKAGED IN ACCORDANCE WITH ASTM D3951.",
+    "inspectionAcceptance": "Origin",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [
+      "581-8843219-A2"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RA001",
+      "RP001",
+      "RQ011"
+    ],
+    "setAside": null,
+    "notes": "",
+    "confidence": 0.95
+  },
+  {
+    "solicitation": "SPE7L1-27-Q-0299",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:28+00:00",
+    "fullItemName": "O-RING",
+    "deliveryDays": 90,
+    "fobPoint": "DESTINATION",
+    "packagingRequirements": "DLA PACKAGING REQUIREMENTS FOR PROCUREMENT",
+    "inspectionAcceptance": "destination inspection",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "ISO 9001:2015"
+    ],
+    "setAside": null,
+    "notes": "",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE7L3-27-Q-0156",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:29+00:00",
+    "fullItemName": "GEAR,SPUR",
+    "deliveryDays": 433,
+    "fobPoint": "DESTINATION",
+    "packagingRequirements": "",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [
+      "82402"
+    ],
+    "requiredPartNumbers": [
+      "42249D48"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RP001",
+      "RD002",
+      "RA001",
+      "RQ011",
+      "RD004"
+    ],
+    "setAside": "total small business set aside",
+    "notes": "Function of item: drives nose strut for directional control.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7L3-27-T-3630",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:32+00:00",
+    "fullItemName": "PACKING,PREFORMED",
+    "deliveryDays": 20,
+    "fobPoint": "DESTINATION",
+    "packagingRequirements": "PKGING DATA - MIL-STD-2073-1E",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "62321",
+      "96046"
+    ],
+    "requiredPartNumbers": [
+      "22083",
+      "22083"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "FAR 52.246-1",
+      "MIL-STD-2073-1E"
+    ],
+    "setAside": null,
+    "notes": "No asbestos or mercury permitted in item.",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE7L7-27-Q-0371",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:31+00:00",
+    "fullItemName": "BATTERY POWER SUPPL",
+    "deliveryDays": 60,
+    "fobPoint": "origin",
+    "packagingRequirements": "Pack in accordance with MIL-STD-2073-1E Level B, Pack Code: Q",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [
+      "0MG77"
+    ],
+    "requiredPartNumbers": [
+      "APCRBC140"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RP001",
+      "RA001",
+      "RQ011",
+      "IP025",
+      "RQ034",
+      "RD003"
+    ],
+    "setAside": null,
+    "notes": "Items to be packed according to military standards.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7L7-27-Q-0372",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:30+00:00",
+    "fullItemName": "POWER SUPPLY",
+    "deliveryDays": 60,
+    "fobPoint": "destination",
+    "packagingRequirements": "Pack in accordance with MIL-STD-2073-1E Level B, Pack Code: Q",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [
+      "0MG77"
+    ],
+    "requiredPartNumbers": [
+      "SMT1500RMX93"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RD003",
+      "RP001",
+      "RA001",
+      "RQ011",
+      "RQ017",
+      "RQ034",
+      "RS011",
+      "IP025"
+    ],
+    "setAside": null,
+    "notes": "Quotation is valid for 90 days from date specified.",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE7M1-27-Q-0306",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:28+00:00",
+    "fullItemName": "FILTER ELEMENT, FLUID.",
+    "deliveryDays": 100,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [
+      "0BUN9"
+    ],
+    "requiredPartNumbers": [
+      "200025"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [],
+    "setAside": null,
+    "notes": null,
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7M1-27-Q-0312",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:30+00:00",
+    "fullItemName": "VALVE, REED.",
+    "deliveryDays": 100,
+    "fobPoint": "origin",
+    "packagingRequirements": "WILL BE PACKAGED IN ACCORDANCE WITH ASTM D3951.",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [
+      "16236"
+    ],
+    "requiredPartNumbers": [
+      "RE-004002902"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RA001",
+      "RP001",
+      "RQ011",
+      "RD003"
+    ],
+    "setAside": null,
+    "notes": "See attached schedule to complete quote information.",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE7M2-27-T-1176",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:32+00:00",
+    "fullItemName": "CAP,PIPE",
+    "deliveryDays": 157,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RA001",
+      "RP001",
+      "RQ002",
+      "RQ011"
+    ],
+    "setAside": "not a small business set aside",
+    "notes": "An electronic copy of each COQC is required.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7M3-27-T-1794",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:32+00:00",
+    "fullItemName": "LOCKNUT,TUBE FITTIN",
+    "deliveryDays": 90,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [
+      "18350",
+      "59364"
+    ],
+    "requiredPartNumbers": [
+      "WB-00394-41D31",
+      "6310226-136"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [],
+    "setAside": null,
+    "notes": null,
+    "confidence": 1.0
+  },
+  {
+    "solicitation": "SPE7M4-27-Q-0151",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:29+00:00",
+    "fullItemName": "TUBE ASSEMBLY, METAL. 1 INCH O/D, ALUMINUM ALLOY STRAIGHT LENGTH; 34-5/8 INCHES NOMINAL, SWAGED ENDS. END ITEM:H53 HELICOPTER.",
+    "deliveryDays": 250,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "CMMC Level 2",
+      "RP001",
+      "RQ011",
+      "RQ032"
+    ],
+    "setAside": null,
+    "notes": "This solicitation is for tube assembly for H53 helicopter.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7M4-27-Q-0230",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:30+00:00",
+    "fullItemName": "MODIFICATION KIT, SH",
+    "deliveryDays": 330,
+    "fobPoint": "origin",
+    "packagingRequirements": "PKGING DATA - MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [
+      "0EYA6"
+    ],
+    "requiredPartNumbers": [
+      "US71435/OK"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RP001",
+      "RQ011"
+    ],
+    "setAside": null,
+    "notes": "Class I ozone depleting chemicals are prohibited.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7M4-27-T-4141",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:34+00:00",
+    "fullItemName": "HOSE ASSEMBLY, NONMETALLIC. SPECIAL FEATURE: BALLISTIC RESISTANT SLEEVE INCLUDED.",
+    "deliveryDays": 83,
+    "fobPoint": "origin",
+    "packagingRequirements": "PKGING DATA - MIL-STD-2073-1E",
+    "inspectionAcceptance": "origin",
+    "requiredSourceCages": [
+      "97484",
+      "00624"
+    ],
+    "requiredPartNumbers": [
+      "2Z2517",
+      "AE1008055K0200"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "FAR 52.246-2",
+      "MIL-STD-129",
+      "MIL-STD-2073-1E"
+    ],
+    "setAside": null,
+    "notes": "Inspection and acceptance at origin. FOB Origin.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7M4-27-T-4147",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:33+00:00",
+    "fullItemName": "ELBOW,TUBE",
+    "deliveryDays": 86,
+    "fobPoint": "ORIGIN",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "",
+      ""
+    ],
+    "requiredPartNumbers": [
+      "AS4407W1008",
+      "AS4407W1008"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RP001",
+      "RQ011"
+    ],
+    "setAside": null,
+    "notes": "Quotation must include transportation cost.",
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE7M4-27-T-4150",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:34+00:00",
+    "fullItemName": "CLAMP,HOSE",
+    "deliveryDays": 50,
+    "fobPoint": "ORIGIN",
+    "packagingRequirements": "PACKAGED IN ACCORDANCE WITH ASTM D3951",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "56161",
+      "36513",
+      "75Q65"
+    ],
+    "requiredPartNumbers": [
+      "10524452",
+      "142-052",
+      "2BD140"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RQ011",
+      "RP001",
+      "RA001"
+    ],
+    "setAside": null,
+    "notes": "Fast Pay does not apply to this solicitation.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7M8-27-Q-0039",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:28+00:00",
+    "fullItemName": null,
+    "deliveryDays": 180,
+    "fobPoint": "destination",
+    "packagingRequirements": null,
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [],
+    "firstArticleRequired": null,
+    "qualityRequirements": [],
+    "setAside": "IS NOT A SMALL BUSINESS SET-ASIDE",
+    "notes": null,
+    "confidence": 0.9
+  },
+  {
+    "solicitation": "SPE7MC-27-T-2893",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:33+00:00",
+    "fullItemName": "VALVE,GATE 2-1/2 INCH SIZE,1500 PSI I/A/W MIL-DTL-18110",
+    "deliveryDays": 256,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [],
+    "requiredPartNumbers": [
+      "MIL-DTL-18110 2-1/2 SZ 1500 PS"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "MIL-DTL-18110",
+      "DFARS 252.211-7003"
+    ],
+    "setAside": null,
+    "notes": "This item requires Item Unique Identification (IUID).",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE7MC-27-T-2896",
+    "solicitationType": "T",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:33+00:00",
+    "fullItemName": "VALVE, BALL, TYPE CPVC, 1-1/2 IN. SIZE, THREADED",
+    "deliveryDays": 20,
+    "fobPoint": "ORIGIN",
+    "packagingRequirements": "WILL BE PACKAGED IN ACCORDANCE WITH ASTM D3951.",
+    "inspectionAcceptance": "DESTINATION",
+    "requiredSourceCages": [
+      "27901",
+      "73124",
+      "61623",
+      "61623"
+    ],
+    "requiredPartNumbers": [
+      "18235",
+      "BV-105 1-1/2IN",
+      "U51TB-V",
+      "U51TB-V 1-1/2 INCH"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [
+      "RP001",
+      "RA001",
+      "RQ011"
+    ],
+    "setAside": null,
+    "notes": "Includes valve specifications and packaging details.",
+    "confidence": 1
+  },
+  {
+    "solicitation": "SPE8E7-27-Q-0034",
+    "solicitationType": "Q",
+    "model": "gpt-4o-mini",
+    "extractedAt": "2026-12-09T01:54:29+00:00",
+    "fullItemName": "FAN",
+    "deliveryDays": 166,
+    "fobPoint": "origin",
+    "packagingRequirements": "MIL-STD-2073-1E",
+    "inspectionAcceptance": "destination",
+    "requiredSourceCages": [
+      "75477"
+    ],
+    "requiredPartNumbers": [
+      "A10A4W6/TP"
+    ],
+    "firstArticleRequired": null,
+    "qualityRequirements": [],
+    "setAside": null,
+    "notes": null,
+    "confidence": 1
+  }
+]
