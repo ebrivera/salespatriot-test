@@ -9,6 +9,10 @@ build_dataset.py) and a customer profile JSON:
 
   {"name": "...", "nsns": ["5305-01-644-5032", ...], "fscs": ["5306"], "keywords": ["BOLT"]}
 
+Account profiles in data/profiles/<id>.json also work: "company" is used as the name,
+"setAsideEligible" (e.g. ["unrestricted", "small_business", "wosb"]) drops RFQs whose
+set-aside label the customer cannot bid on, and "notifyEmail" is the default --to.
+
 A solicitation matches on exact NSN first, then FSC, then a whole-word keyword in
 its nomenclature. Only open solicitations issued on --day are included.
 
@@ -20,10 +24,12 @@ Sending uses AWS SES (sesv2) with credentials from the normal boto3 chain
 """
 import argparse
 import json
+import os
 import re
 import sys
 from datetime import date
 from html import escape
+from urllib.parse import quote
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +37,10 @@ DATASET = ROOT / "data" / "dataset"
 PREVIEW = ROOT / "data" / "digest-preview"
 MAX_ROWS = 25
 FOOTER = "Matched on exact NSN, FSC category or keyword. Open each RFQ on DIBBS to quote."
+APP_URL = os.environ.get("APP_URL", "https://salespatriot-test-weld.vercel.app").rstrip("/")
+LINK = "color:#0b57d0;text-decoration:none;"
+BUTTON = ("display:inline-block;background:#0b57d0;color:#ffffff;text-decoration:none;font-weight:600;"
+          "font-size:14px;padding:10px 16px;border-radius:6px;")
 SET_ASIDE_TEXT = {
     "small_business": "Small business set-aside",
     "sdvosb": "SDVOSB set-aside",
@@ -52,12 +62,18 @@ def nsn_key(nsn: str) -> str:
 
 def load_profile(path: Path) -> dict:
     p = json.loads(path.read_text())
-    return {
+    out = {
         "name": p.get("name") or path.stem,
         "nsns": {nsn_key(n): n for n in p.get("nsns", []) if n.strip()},
         "fscs": [str(f).strip() for f in p.get("fscs", []) if str(f).strip()],
         "keywords": [k.strip().upper() for k in p.get("keywords", []) if k.strip()],
+        "company": p.get("company"),
+        "setAsideEligible": p.get("setAsideEligible"),  # None means no set-aside filter
+        "notifyEmail": p.get("notifyEmail"),
     }
+    if p.get("company"):
+        out["name"] = p["company"]
+    return out
 
 
 def match(sol: dict, profile: dict) -> tuple[int, str] | None:
@@ -79,6 +95,9 @@ def match(sol: dict, profile: dict) -> tuple[int, str] | None:
 
 def select(solicitations: list[dict], profile: dict, day: str) -> tuple[list[dict], int]:
     issued = [s for s in solicitations if s.get("issueDate") == day and s.get("isOpen")]
+    eligible = profile.get("setAsideEligible")
+    if eligible is not None:
+        issued = [s for s in issued if (s.get("setAsideLabel") or "unrestricted") in eligible]
     hits = []
     for s in issued:
         m = match(s, profile)
@@ -86,6 +105,12 @@ def select(solicitations: list[dict], profile: dict, day: str) -> tuple[list[dic
             hits.append({**s, "matchRank": m[0], "why": m[1]})
     hits.sort(key=lambda s: (s["returnByDate"], s["matchRank"], s["solicitation"]))
     return hits, len(issued)
+
+
+def app_link(profile: dict, sol: str | None = None) -> str:
+    """SalesPatriot link: /login for account profiles (they sign in to see their matches)."""
+    url = APP_URL + ("/login" if profile.get("company") else "/")
+    return url + (f"?rfq={quote(sol)}" if sol else "")
 
 
 def days_left(return_by: str, day: str) -> int:
@@ -116,8 +141,11 @@ def completeness(summary: dict, day: str) -> str:
     return f"data complete: {check.get('rowsParsed', 0):,} of {check.get('recordsFound', 0):,} rows"
 
 
-def subject_line(n: int, day: str) -> str:
-    return f"DIBBS: {n} new RFQ{'' if n == 1 else 's'} match your parts — {pretty_day(day)}"
+def subject_line(n: int, day: str, company: str | None = None) -> str:
+    rfqs = f"{n} new RFQ{'' if n == 1 else 's'}"
+    if company:
+        return f"DIBBS: {rfqs} for {company} — {pretty_day(day)}"
+    return f"DIBBS: {rfqs} match your parts — {pretty_day(day)}"
 
 
 def reason_counts(hits: list[dict]) -> str:
@@ -137,58 +165,83 @@ def return_text(s: dict, day: str) -> tuple[str, str]:
 
 
 def render_html(profile: dict, hits: list[dict], issued: int, day: str, summary: dict) -> str:
-    shown, more = hits[:MAX_ROWS], len(hits) - MAX_ROWS
-    header = (
-        f"<strong>{escape(pretty_day(day))}</strong> &middot; {len(hits)} match{'' if len(hits) == 1 else 'es'}"
-        f" of {issued:,} open RFQs issued that day"
-        + (f" ({escape(reason_counts(hits))})" if hits else "")
-        + f" &middot; {escape(completeness(summary, day))}"
-    )
-    cols = ["Solicitation", "Item", "NSN", "Qty / lines", "Return by", "Why matched", "Flags"]
-    rows = []
+    """Clean, Gmail-safe digest: what this is in one line, then one compact card per RFQ."""
+    F = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;"
+    # SalesPatriot palette (from salespatriot.com): ink, navy, deep blue, olive, red.
+    INK, NAVY, BLUE, OLIVE, RED, MUTE, LINE = "#12171a", "#24366C", "#1E4974", "#697565", "#ac0000", "#5f666b", "#e3e5e8"
+    who = profile.get("company") or profile.get("name") or "your parts"
+    n = len(hits)
+    shown, more = hits[:MAX_ROWS], n - MAX_ROWS
+
+    def chip(text: str) -> str:
+        return (f'<span style="{F}display:inline-block;font-size:11px;color:{OLIVE};background:#f3f4f0;border:1px solid #dfe2d9;'
+                f'border-radius:10px;padding:1px 7px;margin:4px 4px 0 0;">{escape(text)}</span>')
+
+    cards = []
     for s in shown:
-        fsc_name = ", ".join(s.get("fscNames") or [])
-        ret, left = return_text(s, day)
-        rows.append(
-            "<tr>"
-            f'<td style="{TD}white-space:nowrap;"><a href="{escape(s["dibbsUrl"])}" style="color:#0b57d0;text-decoration:none;">{escape(s["solicitation"])}</a></td>'
-            f'<td style="{TD}">{escape(s.get("nomenclature") or "")}'
-            + (f'<br><span style="{MUTED}">{escape(fsc_name)}</span>' if fsc_name else "")
-            + "</td>"
-            f'<td style="{TD}white-space:nowrap;">{"<br>".join(escape(n) for n in s.get("nsns") or []) or "&mdash;"}</td>'
-            f'<td style="{TD}white-space:nowrap;">{escape(qty_text(s))}</td>'
-            f'<td style="{TD}white-space:nowrap;">{escape(ret)}<br><span style="{MUTED}">{escape(left)}</span></td>'
-            f'<td style="{TD}">{escape(s["why"])}</td>'
-            f'<td style="{TD}{MUTED}">{"<br>".join(escape(f) for f in flags(s))}</td>'
-            "</tr>"
+        left = days_left(s["returnByDate"], day)
+        due = date.fromisoformat(s["returnByDate"])
+        name = (s.get("nomenclature") or "").strip().capitalize()
+        nsn = (s.get("nsns") or [""])[0]
+        cat = ", ".join(s.get("fscNames") or [])
+        meta = " · ".join(x for x in [f"NSN {nsn}" if nsn else "", cat] if x)
+        qty = s.get("totalQuantity") or 0
+        lines = s.get("lineCount") or 1
+        chips = chip(s["why"]) + "".join(chip(f) for f in flags(s))
+        urgent = f"color:{RED};" if left <= 3 else f"color:{NAVY};"
+        cards.append(
+            f'<tr><td style="padding:14px 22px;border-bottom:1px solid {LINE};border-left:1px solid {LINE};border-right:1px solid {LINE};">'
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            f'<td style="{F}vertical-align:top;">'
+            f'<div style="font-size:15px;font-weight:600;color:{INK};">{escape(name)}</div>'
+            f'<div style="font-size:12px;color:{MUTE};margin-top:2px;">{escape(meta)}</div>'
+            f'<div>{chips}</div>'
+            f'<div style="font-size:12px;margin-top:8px;"><a href="{escape(s["dibbsUrl"])}" style="color:{BLUE};font-weight:600;text-decoration:none;">{escape(s["solicitation"])} on DIBBS &#8599;</a>'
+            + (f' &nbsp;<a href="{escape(s["pdfUrl"])}" style="color:{MUTE};">PDF</a>' if s.get("pdfUrl") else "")
+            + f' &nbsp;<a href="{escape(app_link(profile, s["solicitation"]))}" style="color:{MUTE};">View in app</a></div>'
+            "</td>"
+            f'<td style="{F}vertical-align:top;text-align:right;white-space:nowrap;padding-left:16px;">'
+            f'<div style="font-size:13px;font-weight:600;{urgent}">Due {due:%b} {due.day}</div>'
+            f'<div style="font-size:12px;color:{MUTE};margin-top:2px;">{left} day{"" if left == 1 else "s"} left</div>'
+            f'<div style="font-size:12px;color:{MUTE};margin-top:2px;">Qty {qty:,}' + (f" · {lines} lines" if lines > 1 else "") + "</div>"
+            "</td></tr></table></td></tr>"
         )
     if more > 0:
-        rows.append(f'<tr><td colspan="{len(cols)}" style="{TD}{MUTED}">+{more} more</td></tr>')
-    if hits:
-        table = (
-            '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" '
-            'style="border-collapse:collapse;border:1px solid #ddd;">'
-            "<tr>" + "".join(f'<th style="{TH}">{c}</th>' for c in cols) + "</tr>"
-            + "".join(rows) + "</table>"
-        )
-    else:
-        table = f'<p style="{FONT}font-size:14px;color:#222;">No new open RFQs matched your parts on this day.</p>'
+        cards.append(f'<tr><td style="{F}padding:14px 0;font-size:13px;color:{MUTE};">'
+                     f'+ {more} more &mdash; <a href="{escape(app_link(profile))}" style="color:{INK};">see all in SalesPatriot</a></td></tr>')
+    body = ("".join(cards) if hits else
+            f'<tr><td style="{F}padding:14px 0;font-size:14px;color:{MUTE};">No new RFQs matched today.</td></tr>')
+
+    check = (summary.get("checks") or {}).get(day) or {}
+    complete = (f"All {check.get('recordsFound', 0):,} RFQs DIBBS posted that day were checked."
+                if check.get("complete") else "")
     return (
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-        f"<title>{escape(subject_line(len(hits), day))}</title></head>"
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f"<title>{escape(subject_line(n, day, profile.get('company')))}</title></head>"
         '<body style="margin:0;padding:0;background:#ffffff;">'
-        '<div style="max-width:960px;margin:0 auto;padding:20px 16px;background:#ffffff;">'
-        f'<p style="{FONT}font-size:13px;color:#555;margin:0 0 4px;">DIBBS morning digest for {escape(profile["name"])}</p>'
-        f'<p style="{FONT}font-size:14px;color:#222;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #ddd;">{header}</p>'
-        f"{table}"
-        f'<p style="{FONT}{MUTED}margin:16px 0 0;padding-top:12px;border-top:1px solid #ddd;">{escape(FOOTER)}</p>'
-        "</div></body></html>"
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 16px;">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;">'
+        f'<tr><td style="{F}padding:22px 22px 20px;background:{NAVY};border-radius:8px 8px 0 0;">'
+        f'<div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#aab6d3;">DIBBS morning digest &middot; {escape(pretty_day(day))}</div>'
+        f'<div style="font-size:22px;font-weight:600;color:#ffffff;margin-top:6px;">{n} new RFQ{"" if n == 1 else "s"} for {escape(who)}</div>'
+        f'<div style="font-size:13px;color:#d5dcec;margin-top:6px;line-height:1.5;">New requests for quote posted on DIBBS (the DLA bid board) '
+        'that match this supplier&#39;s parts list, categories or keywords. Soonest deadline first.</div>'
+        f'<div style="margin-top:14px;"><a href="{escape(app_link(profile))}" style="{F}display:inline-block;background:#ffffff;color:{NAVY};'
+        'text-decoration:none;font-size:13px;font-weight:600;padding:9px 14px;border-radius:6px;">Open in SalesPatriot &rarr;</a></div>'
+        "</td></tr>"
+        f"{body}"
+        f'<tr><td style="{F}padding-top:16px;font-size:11px;color:{MUTE};line-height:1.6;">'
+        f"Matched on exact NSN, category (FSC) or keyword. {complete} "
+        f'Quote on <a href="https://www.dibbs.bsm.dla.mil/" style="color:{MUTE};">DIBBS</a> &middot; '
+        f'manage your parts list in <a href="{escape(app_link(profile))}" style="color:{MUTE};">SalesPatriot</a>.</td></tr>'
+        "</table></td></tr></table></body></html>"
     )
 
 
 def render_text(profile: dict, hits: list[dict], issued: int, day: str, summary: dict) -> str:
     out = [
         f"DIBBS morning digest for {profile['name']}",
+        f"Open your matches in SalesPatriot: {app_link(profile)}",
         f"{pretty_day(day)} - {len(hits)} match{'' if len(hits) == 1 else 'es'} of {issued:,} open RFQs issued that day"
         + (f" ({reason_counts(hits)})" if hits else "")
         + f" - {completeness(summary, day)}",
@@ -204,12 +257,14 @@ def render_text(profile: dict, hits: list[dict], issued: int, day: str, summary:
             f"   NSN {', '.join(s.get('nsns') or []) or '-'} | FSC {', '.join(s.get('fscNames') or s.get('fscs') or [])}",
             f"   Qty {qty_text(s)} | Return by {ret} ({left})",
             f"   Why: {s['why']}" + (f" | {', '.join(fl)}" if fl else ""),
-            f"   {s['dibbsUrl']}",
+            f"   DIBBS: {s['dibbsUrl']}" + (f" | PDF: {s['pdfUrl']}" if s.get("pdfUrl") else ""),
+            f"   View in app: {app_link(profile, s['solicitation'])}",
             "",
         ]
     if len(hits) > MAX_ROWS:
         out += [f"+{len(hits) - MAX_ROWS} more", ""]
     out.append(FOOTER)
+    out.append(f"Manage your parts list in SalesPatriot: {app_link(profile)}")
     return "\n".join(out) + "\n"
 
 
@@ -243,7 +298,7 @@ def main() -> int:
     day = args.day or max(s["issueDate"] for s in solicitations)
 
     hits, issued = select(solicitations, profile, day)
-    subject = subject_line(len(hits), day)
+    subject = subject_line(len(hits), day, profile.get("company"))
     html = render_html(profile, hits, issued, day, summary)
     text = render_text(profile, hits, issued, day, summary)
 
@@ -255,6 +310,8 @@ def main() -> int:
               f"{PREVIEW.with_suffix('.html').relative_to(ROOT)}, {PREVIEW.with_suffix('.txt').relative_to(ROOT)}")
         return 0
 
+    if not args.to and profile.get("notifyEmail"):
+        args.to = [profile["notifyEmail"]]
     if not args.sender or not args.to:
         ap.error("--from and at least one --to are required unless --dry-run")
     message_id = send(args.sender, args.to, subject, html, text, args.region)

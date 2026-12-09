@@ -1,18 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PartsList } from "@/components/parts-list";
 import { useStored } from "@/components/use-stored";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   EMPTY_PROFILE,
   SAMPLE_PROFILE,
@@ -33,6 +27,53 @@ const PARTS_KEY = "sb.parts.v1"; // raw pasted parts list text
 const TRIAGE_KEY = "sb.triage.v1"; // solicitation # -> "pursue" | "skip"
 
 type Triage = Record<string, "pursue" | "skip">;
+
+type SortKey = "returnBy" | "issued" | "qty" | "lines" | "solicitation" | "item" | "daysLeft";
+type Sort = { key: SortKey; dir: "asc" | "desc" };
+const SORT_LABEL: Record<SortKey, string> = {
+  returnBy: "Return by",
+  issued: "Issued",
+  qty: "Qty",
+  lines: "Lines",
+  solicitation: "Solicitation",
+  item: "Item name",
+  daysLeft: "Days left",
+};
+// Table header -> the sort keys it offers (one button each).
+const HEADER_SORTS: Record<string, SortKey[]> = {
+  Solicitation: ["solicitation", "issued"],
+  Item: ["item"],
+  "Lines / Qty": ["lines", "qty"],
+  "Return by": ["returnBy", "daysLeft"],
+};
+const compareBy = (key: SortKey, a: Solicitation, b: Solicitation): number => {
+  switch (key) {
+    case "returnBy":
+    case "daysLeft":
+      return a.returnByDate.localeCompare(b.returnByDate);
+    case "issued":
+      return a.issueDate.localeCompare(b.issueDate);
+    case "qty":
+      return a.totalQuantity - b.totalQuantity;
+    case "lines":
+      return a.lineCount - b.lineCount;
+    case "solicitation":
+      return a.solicitation.localeCompare(b.solicitation);
+    case "item":
+      return a.nomenclature.localeCompare(b.nomenclature);
+  }
+};
+
+// A signed-in demo customer, from GET /api/me.
+type Account = {
+  id: string;
+  company: string;
+  size?: string;
+  setAsideEligible: string[];
+  nsns: string[];
+  fscs: string[];
+  keywords: string[];
+};
 const DUE_SOON_DAYS = 3;
 const MAX_ROWS = 300; // render cap; the count above is always the full total
 
@@ -62,7 +103,10 @@ function writeProfile(p: Profile) {
 }
 
 const fmtDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
 
 // One sentence each, for someone on their first day.
 const GLOSSARY = {
@@ -138,7 +182,9 @@ function flags(s: Solicitation): string[] {
   }
   if (s.techDocs) out.push("Tech docs");
   if (s.otherSolicitationsSameNsn) {
-    out.push(`+${s.otherSolicitationsSameNsn} other solicitation${s.otherSolicitationsSameNsn > 1 ? "s" : ""} same NSN`);
+    out.push(
+      `+${s.otherSolicitationsSameNsn} other solicitation${s.otherSolicitationsSameNsn > 1 ? "s" : ""} same NSN`,
+    );
   }
   return [...new Set(out)];
 }
@@ -155,9 +201,12 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
   const [showClosed, setShowClosed] = useState(false);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) =>
-    setFilters((f) => ({ ...f, [key]: value }));
+  const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const [today, setToday] = useState<Date | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [sort, setSort] = useState<Sort>({ key: "returnBy", dir: "asc" });
+  const toggleSort = (key: SortKey) =>
+    setSort((cur) => (cur.key === key ? { key, dir: cur.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
 
   // Client-only state: saved profile and today's date (avoids hydration mismatches).
   useEffect(() => {
@@ -166,7 +215,38 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
     setToday(new Date());
   }, []);
 
+  // Signed-in company: its account replaces the browser-saved profile (not written to storage).
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/me")
+      .then((r) => (r.ok ? (r.json() as Promise<Account>) : null))
+      .then((a) => {
+        if (cancelled || !a) return;
+        setAccount(a);
+        setProfile({
+          keywords: a.keywords ?? [],
+          fscs: a.fscs ?? [],
+          nsns: a.nsns ?? [],
+        });
+        setFilters({ ...NO_FILTERS, setAsides: a.setAsideEligible ?? [] });
+        setMatchesOnly(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const signOut = async () => {
+    await fetch("/api/logout", { method: "POST" }).catch(() => {});
+    window.location.reload();
+  };
+
   const updateProfile = (next: Profile) => {
+    if (account) {
+      setProfile(next); // account view: edits apply to this session only
+      return;
+    }
     // NSNs live in the parts list; the profile keeps keywords and FSCs.
     if (next.nsns.length) setPartsText(next.nsns.join("\n"));
     else if (isProfileEmpty(next)) setPartsText("");
@@ -175,10 +255,13 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
     writeProfile(kept);
   };
 
-  const parsed = useMemo(() => parseNsnList(partsText), [partsText]);
+  const parsed = useMemo(() => parseNsnList(account ? "" : partsText), [partsText, account]);
   // Older saved profiles may still hold NSNs; count them alongside the parts list.
   const effective = useMemo<Profile>(
-    () => ({ ...profile, nsns: [...new Set([...parsed.nsns, ...profile.nsns])] }),
+    () => ({
+      ...profile,
+      nsns: [...new Set([...parsed.nsns, ...profile.nsns])],
+    }),
     [profile, parsed.nsns],
   );
   const hasProfile = !isProfileEmpty(effective);
@@ -218,7 +301,10 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
   const base = useMemo(() => {
     const q = query.trim().toLowerCase();
     return pool
-      .map((s) => ({ s, reasons: hasProfile ? matchSolicitation(s, effective).reasons : ([] as MatchReason[]) }))
+      .map((s) => ({
+        s,
+        reasons: hasProfile ? matchSolicitation(s, effective).reasons : ([] as MatchReason[]),
+      }))
       .filter(({ s, reasons }) => {
         if (pursuingOnly) return triage[s.solicitation] === "pursue"; // your shortlist, regardless of match/new
         if (hasProfile && matchesOnly && reasons.length === 0) return false;
@@ -252,8 +338,24 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               .toLowerCase()
               .includes(q),
       )
-      .sort((a, b) => a.s.returnByDate.localeCompare(b.s.returnByDate));
-  }, [pool, effective, hasProfile, matchesOnly, newOnly, pursuingOnly, triage, query, filters, today, issuedDays]);
+      .sort((a, b) => {
+        const c = compareBy(sort.key, a.s, b.s) || a.s.returnByDate.localeCompare(b.s.returnByDate);
+        return sort.dir === "asc" ? c : -c;
+      });
+  }, [
+    pool,
+    effective,
+    hasProfile,
+    matchesOnly,
+    newOnly,
+    pursuingOnly,
+    triage,
+    query,
+    filters,
+    today,
+    issuedDays,
+    sort,
+  ]);
 
   const skippedCount = base.filter(({ s }) => triage[s.solicitation] === "skip").length;
   const rows = showSkipped ? base : base.filter(({ s }) => triage[s.solicitation] !== "skip");
@@ -278,21 +380,68 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
     [pool, effective, hasProfile],
   );
 
+  // Set-asides the signed-in company may bid on; everyone may bid when not signed in.
+  const eligible = useCallback(
+    (s: Solicitation) => !account?.setAsideEligible?.length || account.setAsideEligible.includes(s.setAsideLabel ?? ""),
+    [account],
+  );
+  const matchNewCount = useMemo(
+    () =>
+      hasProfile
+        ? pool.filter((s) => s.isOpen && s.isNew && eligible(s) && matchSolicitation(s, effective).matched).length
+        : 0,
+    [pool, effective, hasProfile, eligible],
+  );
+  const matchOpenCount = useMemo(
+    () =>
+      hasProfile ? pool.filter((s) => s.isOpen && eligible(s) && matchSolicitation(s, effective).matched).length : 0,
+    [pool, effective, hasProfile, eligible],
+  );
+  const setAsideNames = (account?.setAsideEligible ?? []).map(
+    (v) => SET_ASIDE_OPTIONS.find((o) => o.value === v)?.label ?? v,
+  );
+
   return (
     <div className="flex min-h-screen flex-col text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
         <div>
           <h1 className="text-sm font-semibold tracking-tight">Solicitation Browser</h1>
           <p className="text-xs text-muted-foreground">
-            Government (DLA DIBBS) requests for quotes. Start: paste your NSNs under &ldquo;What you
-            supply&rdquo;, or search below.
+            {account ? (
+              <>Government (DLA DIBBS) requests for quotes, filtered to what {account.company} supplies.</>
+            ) : (
+              <>
+                Government (DLA DIBBS) requests for quotes. Start: paste your NSNs under &ldquo;What you supply&rdquo;,
+                or search below.
+              </>
+            )}
           </p>
         </div>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {feed.source === "sample" ? "Sample data" : "DIBBS"} · data as of {fmtDate(feed.asOf)} ·{" "}
-          {openCount.toLocaleString()} open solicitations across {feed.days.length} day
-          {feed.days.length === 1 ? "" : "s"}
-        </span>
+        <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground tabular-nums">
+          <span>
+            {account ? (
+              <>
+                Signed in as <span className="font-medium text-foreground">{account.company}</span> ·{" "}
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <Link href="/login" className="text-olive underline-offset-4 hover:underline">
+                Sign in
+              </Link>
+            )}
+          </span>
+          <span>
+            {feed.source === "sample" ? "Sample data" : "DIBBS"} · data as of {fmtDate(feed.asOf)} ·{" "}
+            {openCount.toLocaleString()} open solicitations across {feed.days.length} day
+            {feed.days.length === 1 ? "" : "s"}
+          </span>
+        </div>
       </header>
 
       <div className="flex flex-1 flex-col md:flex-row">
@@ -300,18 +449,20 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
           profile={profile}
           onChange={updateProfile}
           parts={
-            <PartsList
-              text={partsText}
-              parsed={parsed}
-              onChange={setPartsText}
-              hint={<Hint text={GLOSSARY.parts} />}
-            />
+            <PartsList text={partsText} parsed={parsed} onChange={setPartsText} hint={<Hint text={GLOSSARY.parts} />} />
           }
           hasAnything={hasProfile}
+          accountNsns={account ? account.nsns.length : null}
         />
 
         <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">
           <section className="mb-8">
+            {account && (
+              <p className="mb-3 text-sm" role="status">
+                <span className="font-medium tabular-nums">{matchOpenCount.toLocaleString()}</span> open RFQs match{" "}
+                {account.company} · <span className="tabular-nums">{matchNewCount.toLocaleString()}</span> new today
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               {hasProfile ? "Worth quoting" : showClosed ? "All solicitations" : "Open solicitations"}
             </p>
@@ -326,9 +477,9 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               )}
             </p>
             <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">How to use:</span> paste your NSNs under
-              &ldquo;What you supply&rdquo;, check what&apos;s new since yesterday, mark each row Pursue or Skip, then open the ones
-              you pursue on DIBBS to quote. One row per solicitation, soonest deadline first.
+              <span className="font-medium text-foreground">How to use:</span> paste your NSNs under &ldquo;What you
+              supply&rdquo;, check what&apos;s new since yesterday, mark each row Pursue or Skip, then open the ones you
+              pursue on DIBBS to quote. One row per solicitation, soonest deadline first.
             </p>
           </section>
 
@@ -421,6 +572,9 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               />
             </FilterRow>
 
+            {account && setAsideNames.length > 0 && (
+              <p className="text-muted-foreground">Showing RFQs you can bid on: {setAsideNames.join(", ")}</p>
+            )}
             <FilterRow label="Set-aside" hint={GLOSSARY.setAside}>
               {SET_ASIDE_OPTIONS.map((o) => (
                 <Chip
@@ -526,7 +680,8 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               ]}
             />
             <span className="text-sm font-medium tabular-nums" role="status">
-              {rows.length.toLocaleString()} {showClosed ? "" : "open "}solicitation
+              {rows.length.toLocaleString()} {showClosed ? "" : "open "}
+              solicitation
               {rows.length === 1 ? "" : "s"} match
             </span>
             {anyFilter && (
@@ -538,12 +693,17 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 Clear filters
               </button>
             )}
-            <span className="ml-auto text-xs text-muted-foreground">Soonest deadline first</span>
+            <span className="ml-auto text-xs text-muted-foreground">
+              Sorted by {SORT_LABEL[sort.key]}, {sort.dir === "asc" ? "ascending" : "descending"}
+            </span>
           </div>
 
           <div className="overflow-x-auto border-t">
             <Table className="text-[13px]">
-              <caption className="sr-only">Solicitations, soonest deadline first</caption>
+              <caption className="sr-only">
+                Solicitations, sorted by {SORT_LABEL[sort.key]} {sort.dir === "asc" ? "ascending" : "descending"}. Use
+                the column header buttons to change the sort.
+              </caption>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {(
@@ -557,18 +717,43 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                       ["Match", "Why this matches your parts list: exact NSN, same FSC category, or a keyword."],
                       ["Decision", GLOSSARY.triage],
                     ] as const
-                  ).map(([h, hint]) => (
-                    <TableHead
-                      key={h}
-                      className={cn(
-                        "h-9 text-[11px] font-medium uppercase tracking-wider text-muted-foreground",
-                        h === "Lines / Qty" && "text-right",
-                      )}
-                    >
-                      {h}
-                      {hint && <Hint text={hint} />}
-                    </TableHead>
-                  ))}
+                  ).map(([h, hint]) => {
+                    const keys = HEADER_SORTS[h];
+                    const active = keys?.includes(sort.key);
+                    return (
+                      <TableHead
+                        key={h}
+                        aria-sort={
+                          active ? (sort.dir === "asc" ? "ascending" : "descending") : keys ? "none" : undefined
+                        }
+                        className={cn(
+                          "h-9 text-[11px] font-medium uppercase tracking-wider text-muted-foreground",
+                          h === "Lines / Qty" && "text-right",
+                        )}
+                      >
+                        {keys
+                          ? keys.map((k, i) => (
+                              <span key={k}>
+                                {i > 0 && <span aria-hidden="true"> / </span>}
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSort(k)}
+                                  className={cn(
+                                    "uppercase tracking-wider underline-offset-4 hover:text-foreground hover:underline",
+                                    sort.key === k && "text-foreground",
+                                  )}
+                                  aria-label={`Sort by ${SORT_LABEL[k]}`}
+                                >
+                                  {SORT_LABEL[k]}
+                                  {sort.key === k && <span aria-hidden="true">{sort.dir === "asc" ? " ▲" : " ▼"}</span>}
+                                </button>
+                              </span>
+                            ))
+                          : h}
+                        {hint && <Hint text={hint} />}
+                      </TableHead>
+                    );
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -726,11 +911,13 @@ function ProfilePanel({
   onChange,
   parts,
   hasAnything,
+  accountNsns,
 }: {
   profile: Profile;
   onChange: (p: Profile) => void;
   parts: React.ReactNode;
   hasAnything: boolean;
+  accountNsns: number | null;
 }) {
   const fields: { key: keyof Profile; label: string; hint: string }[] = [
     { key: "keywords", label: "Keywords", hint: "bolt, gasket, connector" },
@@ -738,12 +925,28 @@ function ProfilePanel({
   ];
 
   return (
-    <aside aria-label="What you supply" className="w-full shrink-0 border-b px-4 py-8 sm:px-6 md:w-72 md:border-r md:border-b-0">
+    <aside
+      aria-label="What you supply"
+      className="w-full shrink-0 border-b px-4 py-8 sm:px-6 md:w-72 md:border-r md:border-b-0"
+    >
       <h2 className="text-sm font-semibold">What you supply</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Saved in this browser.</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {accountNsns === null ? "Saved in this browser." : `From your account (${accountNsns} NSNs)`}
+      </p>
 
       <div className="mt-6 space-y-5">
-        {parts}
+        {accountNsns === null ? (
+          parts
+        ) : (
+          <div className="[&_textarea]:max-h-32">
+            <ListField
+              label="NSNs"
+              hint="13-digit NSNs"
+              values={profile.nsns}
+              onChange={(values) => onChange({ ...profile, nsns: values })}
+            />
+          </div>
+        )}
         {fields.map(({ key, label, hint }) => (
           <ListField
             key={key}
@@ -755,24 +958,26 @@ function ProfilePanel({
         ))}
       </div>
 
-      <div className="mt-6 flex gap-4 text-xs">
-        <button
-          type="button"
-          onClick={() => onChange(SAMPLE_PROFILE)}
-          className="text-olive underline-offset-4 hover:underline"
-        >
-          Try a fastener supplier
-        </button>
-        {hasAnything && (
+      {accountNsns === null && (
+        <div className="mt-6 flex gap-4 text-xs">
           <button
             type="button"
-            onClick={() => onChange(EMPTY_PROFILE)}
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            onClick={() => onChange(SAMPLE_PROFILE)}
+            className="text-olive underline-offset-4 hover:underline"
           >
-            Clear
+            Try a fastener supplier
           </button>
-        )}
-      </div>
+          {hasAnything && (
+            <button
+              type="button"
+              onClick={() => onChange(EMPTY_PROFILE)}
+              className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
     </aside>
   );
 }
