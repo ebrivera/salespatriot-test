@@ -96,3 +96,19 @@ uv run scraper/build_dataset.py                  # then rebuild lines.json / lat
 - It compares the old and new files on the line id (`solicitation:PR:NSN-or-partNumber`, the same id `build_dataset.py` uses). Every status change is appended to `data/dataset/status-changes.json` as `{id, solicitation, from, to, seenAt}`.
 - If a line isn't returned again (for example, pagination stopped early), it keeps that line rather than dropping it. If a scrape fails, it keeps the old file and stops.
 - It prints the dates it refreshed and a count of changes by `from -> to`.
+
+## Daily job
+`.github/workflows/daily-scrape.yml` runs at 11:00 and 20:00 UTC each weekday, and on demand from the Actions tab (with an optional `date`, MM-DD-YYYY). Each run:
+1. Restores `raw/html/*/page-01.html` and `raw/bulk/*` from S3 into `data/raw/`. These are gitignored, but `build_dataset.py` needs them for the completeness check and the bulk join.
+2. Runs `uv run scraper/scrape_dibbs.py [--date ...] --s3-bucket "$S3_BUCKET"`, then `uv run scraper/build_dataset.py`.
+3. Fails the run if any day in `data/dataset/summary.json` `checks` has `complete` other than `true`. This happens before the upload and commit, so the last good dataset stays live.
+4. Runs `aws s3 sync data "s3://$S3_BUCKET/"`.
+5. Commits any changes to `data/rfqs/*.json` and `data/dataset/{solicitations,summary}.json` back to the branch as `github-actions[bot]`.
+
+Runs never overlap (`concurrency: daily-scrape`), and each is capped at 30 minutes.
+
+**Repo secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `S3_BUCKET`. The region is `us-east-1`. The key needs `s3:ListBucket` on the bucket and `s3:GetObject` and `s3:PutObject` on its objects.
+
+**One-time seeding:** the bucket must already hold `raw/html/<day>/page-01.html` for every day committed under `data/rfqs/`. Otherwise those days report `complete: false` and the run fails. To seed it, run `aws s3 sync data/raw "s3://$S3_BUCKET/raw/"` once from a machine that has the raw files.
+
+**Known risk:** DIBBS may block or throttle GitHub-hosted runner IP addresses. This is untested. The symptoms would be repeated timeouts, 403s, or the run stopping at the consent page. The fallback is AWS EventBridge Scheduler triggering a Lambda, or a Fargate task for long days, in the same account as the bucket. Those run the same two commands.

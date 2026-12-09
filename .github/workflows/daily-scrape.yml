@@ -1,0 +1,102 @@
+name: Daily DIBBS scrape
+
+on:
+  schedule:
+    # Twice each weekday: ~06:00 and ~15:00 US Eastern (EST). GitHub may start scheduled runs late.
+    - cron: "0 11 * * 1-5"
+    - cron: "0 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Issue date to scrape (MM-DD-YYYY). Leave empty for the latest date on DIBBS."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-scrape
+  cancel-in-progress: false  # never kill a scrape halfway; queue the next run instead
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Check secrets
+        run: |
+          if [ -z "$S3_BUCKET" ]; then
+            echo "::error::Repo secret S3_BUCKET is not set"
+            exit 1
+          fi
+
+      # data/raw/ is gitignored. build_dataset.py reads each day's page-01.html (for the
+      # "Records Found" check) and the bulk in*.txt files, so restore them from S3 first.
+      - name: Restore raw files from S3
+        run: |
+          aws s3 sync "s3://$S3_BUCKET/raw/" data/raw/ \
+            --exclude "*" --include "html/*/page-01.html" --include "bulk/*" --only-show-errors
+
+      - name: Scrape DIBBS
+        env:
+          DATE_INPUT: ${{ inputs.date }}
+        run: |
+          args=()
+          if [ -n "$DATE_INPUT" ]; then
+            if ! [[ "$DATE_INPUT" =~ ^[0-9]{2}-[0-9]{2}-[0-9]{4}$ ]]; then
+              echo "::error::date input must be MM-DD-YYYY, got '$DATE_INPUT'"
+              exit 1
+            fi
+            args+=(--date "$DATE_INPUT")
+          fi
+          uv run scraper/scrape_dibbs.py "${args[@]}" --s3-bucket "$S3_BUCKET"
+
+      - name: Build dataset
+        run: uv run scraper/build_dataset.py
+
+      # Runs before the upload and commit on purpose: an incomplete day must not replace the
+      # last good dataset. The scraper has already uploaded the raw pages to S3 for debugging.
+      - name: Check every day is complete
+        run: |
+          bad=$(jq -r '.checks | to_entries[] | select(.value.complete != true)
+                       | "\(.key): rowsParsed=\(.value.rowsParsed) recordsFound=\(.value.recordsFound)"' \
+                data/dataset/summary.json)
+          if [ -n "$bad" ]; then
+            while IFS= read -r line; do echo "::error::Incomplete day $line"; done <<< "$bad"
+            exit 1
+          fi
+          echo "All days complete."
+
+      - name: Upload data to S3
+        run: aws s3 sync data "s3://$S3_BUCKET/" --only-show-errors
+
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/rfqs/*.json data/dataset/solicitations.json data/dataset/summary.json
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+            exit 0
+          fi
+          git commit -m "Update DIBBS data ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin HEAD:"$GITHUB_REF_NAME"
