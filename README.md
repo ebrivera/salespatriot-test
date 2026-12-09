@@ -38,7 +38,7 @@ So matching is **deterministic tiers, strongest first**, and every match carries
 | Tier | Rule | Why it earns its place | Chip | Status |
 |---|---|---|---|---|
 | 1 | Exact NSN (digits only, so `5310-00-880-7744` and `5310008807744` both work) | The government's own normalized part ID; it is literally the vendor's Excel list | `NSN` | Built |
-| 2 | Approved source: vendor's CAGE code is listed for the NSN in DLA's `as*.txt` file | DLA itself says this company may supply it | `Approved source` | Next |
+| 2 | Approved source: vendor's CAGE code is listed for the NSN in DLA's `as*.txt` file | DLA itself says this company may supply it | `Approved source` | Built as a lookup (`approved_sources.py --cage`; 2,116 CAGEs, 2,982 NSNs); not yet a UI tier |
 | 3 | FSC class (first 4 NSN digits) | "I sell screws" without listing every screw NSN | `FSC 5305` | Built |
 | 4 | Keyword on the nomenclature | Catches items outside the vendor's lists. Nomenclature is `NOUN, MODIFIER`, so the noun is the right target | `"bolt"` | Built as substring over nomenclature + FSC category name; noun-anchored next |
 | 5 | AI "maybe" lane | Suggestions only, shown separately, never mixed into tiers 1–4 | `Suggested` | Left out |
@@ -98,7 +98,7 @@ Scraped 2026-12-08. "12-08" means that one issue date; "six days" means 12-01, -
                                build step (build_dataset.py, no network)
                                 - stable id, upsert across days
                                 - fold first-article / lot-test lines into items
-                                - join bulk file on solicitation + PR
+                                - join bulk file on solicitation + PR + NSN
                                 - label: FSC name, set-aside, rfqKind, isOpen
                                 - group: one row per solicitation
                                 - check: rows parsed vs "Records Found"
@@ -109,8 +109,12 @@ Scraped 2026-12-08. "12-08" means that one issue date; "six days" means 12-01, -
                                         |
                                         v
                           Next.js  GET /api/rfqs  ──►  UI (profile in localStorage,
-                                                           matching runs in the browser)
+                                   POST /api/match         matching runs in the browser)
 ```
+
+Around that core: `refresh_status.py` re-scrapes issue dates that still have open lines,
+`approved_sources.py` builds the CAGE → NSN index, `digest.py` emails a morning summary, and
+`.github/workflows/daily-scrape.yml` runs scrape → build → check → publish every weekday.
 
 Three layers, each rebuildable from the one before: **raw → parsed → matches**. Matches are never
 stored; they are a pure function of (parsed rows, profile) and cost microseconds.
@@ -127,8 +131,8 @@ stored; they are a pure function of (parsed rows, profile) and cost microseconds
 
 **Choice:** the vendor checks *every morning*, so same-day data is the product; the MVP pages the
 HTML grid (Built). The bulk file is the long-term **source of truth**, reconciled the next day. The
-join for its extra fields is Built (3,725 of 9,554 item lines so far, from three files); the nightly
-reconcile is Next.
+join for its extra fields is Built, keyed on solicitation + PR + NSN (3,725 of 9,554 item lines so
+far, from three files); the nightly reconcile is Next.
 **Trade-off:** we depend on the most fragile path for freshness, so it needs the validation in 5.5.
 
 **One trap worth calling out:** the file calendar and the grid calendar disagree. Same nominal date,
@@ -140,7 +144,7 @@ different contents:
 | 12-04 | 2,702 | 317 |
 | 12-07 | 2,035 | 1,355 |
 
-So we **reconcile on `solicitation + PR`, never on date**. A date-keyed diff would report hundreds
+So we **reconcile on `solicitation + PR + NSN`, never on date**. A date-keyed diff would report hundreds
 of phantom missing rows every day.
 
 ### 5.2 Politeness and rate limits
@@ -200,11 +204,14 @@ of phantom missing rows every day.
   roughly 15–45 min at our pace; (b) check detail pages only for solicitations that matched some
   vendor profile: far fewer requests, but needs server-side profiles; (c) `bqothers.zip`, which may
   be the full open backlog in one file (not yet verified).
-- **Choice:** `isOpen` by date is Built and removes the most common staleness for free. (a) is the
-  Next step because it needs nothing new; move to (b) once profiles live on the server.
+- **Choice:** `isOpen` by date is Built and removes the most common staleness for free. (a) is
+  Built as `scraper/refresh_status.py`: it finds every issue date with a line still in date,
+  re-scrapes those lists one at a time at the same polite pace, rewrites their per-day JSON and
+  appends each change to `data/dataset/status-changes.json`. It runs by hand today; adding it to the
+  daily job is Next. Move to (b) once profiles live on the server.
 - **Trade-off:** (a) spends the most requests on rows nobody is watching.
 
-### 5.7 Scheduling (Next; runs are manual today)
+### 5.7 Scheduling (Built: GitHub Actions)
 
 | Option | For | Against |
 |---|---|---|
@@ -212,9 +219,13 @@ of phantom missing rows every day.
 | **EventBridge Scheduler → Fargate task** | Same account as the bucket; retries, alarms, a stable egress IP | More setup. Lambda alone is risky: a 15-day re-scan can exceed its 15-minute cap, and fanning out one Lambda per day would break "one request at a time" |
 | Vercel Cron | Lives next to the app | Function time limits; wrong tool for a multi-minute polite crawl |
 
-**Choice:** GitHub Actions to start, twice each weekday (early morning and mid-afternoon Eastern,
-because DIBBS posts through the day), plus a just-after-midnight poll for the bulk file. Move to
-EventBridge + Fargate when a customer depends on it. Each run writes a `ScrapeRun` record.
+**Choice (Built):** `.github/workflows/daily-scrape.yml` runs twice each weekday (11:00 and 20:00
+UTC, early morning and mid-afternoon Eastern, because DIBBS posts through the day), plus a manual
+trigger for any date. It restores raw files from S3, scrapes (grid plus the last 3 bulk files),
+builds, **refuses to publish if any day fails the row-count check**, then uploads to S3 and commits
+the dataset. It needs three repo secrets: `S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
+**Next:** status refresh and the digest as steps in the job, a just-after-midnight bulk-file poll,
+a `ScrapeRun` record per run, and EventBridge + Fargate when a customer depends on it.
 
 ### 5.8 Storage
 
@@ -243,12 +254,28 @@ backlog is 15k–40k lines). SQLite is the cheap rehearsal: same tables and inde
 | Filters for the hard gates: set-aside, category, due within, automated vs manual, hide testing, has tech docs | These are eligibility and effort, not relevance, so they sit beside the profile, not inside it |
 | Big number at the top: "N of M worth quoting" | The before/after of the product in one line |
 | Profile is three paste-friendly text boxes, saved in `localStorage` | Their list already lives in Excel; pasting a column must just work. No auth needed for a demo |
-| "Open on DIBBS" goes to `rfqrec.aspx?sn=<solicitation, no dashes>` | Requirement 4; it's a plain GET so it is linkable. The user sees the consent page once per browser |
+| Parts list: paste or upload a `.csv`/`.txt`; `POST /api/match` pulls the NSNs out and returns matches with reasons | The vendor's real input is a spreadsheet export, not a typed list |
+| "New since yesterday" chip; `GET /api/rfqs?new=1` returns only solicitations first seen on the latest issue date | The morning question is "what changed", not "what exists" |
+| Pursue / Skip on every row, saved in `localStorage`; skipped rows hide, with a toggle to show them | Tomorrow the vendor only sees what is left to decide |
+| The solicitation number links to DIBBS `rfqrec.aspx?sn=<solicitation, no dashes>` | Requirement 4; it's a plain GET so it is linkable. The user sees the consent page once per browser |
 | One-line glossary hints (NSN, FSC, set-aside, first article) | A new hire at a distributor should be able to use it on day one |
 | Sample-data fallback if no dataset is present | The demo never depends on DIBBS being up |
 
-Matching runs client-side today. That is right for one vendor and a few thousand solicitations, and
-wrong the moment profiles need to be shared, emailed or audited; it then moves behind the API.
+Matching runs client-side for the profile box, and server-side for a pasted parts list
+(`POST /api/match`). Client-side is right for one vendor and a few thousand solicitations, and wrong
+the moment profiles need to be shared, emailed or audited; it then moves fully behind the API.
+
+### 5.10 Approved sources and the morning digest (Built)
+
+- **CAGE lookup:** `scraper/approved_sources.py` downloads the recent `bqYYMMDD.zip` files, keeps
+  only the approved-source member (`as*.txt`) and writes `data/reference/cage-index.json`: 2,116
+  CAGE codes covering 2,982 NSNs. `--cage <code>` prints that company's NSNs and their open RFQ
+  lines. DIBBS leaves the company-name column blank, so the index is keyed on CAGE alone.
+- **Morning digest:** `scraper/digest.py` takes a profile JSON (NSNs, FSCs, keywords), picks the open
+  solicitations issued that day that match, and emails them through AWS SES. The demo profile
+  `scraper/profiles/demo-fastener-supplier.json` gets 22 matches on 12-08 (8 by NSN, 13 by FSC, 1 by
+  keyword). `--dry-run` writes an HTML/text preview and sends nothing. While the SES account is in
+  the sandbox, every recipient must be a verified address until production access is granted.
 
 ## 6. Failure modes and how we'd notice
 
@@ -264,20 +291,31 @@ wrong the moment profiles need to be shared, emailed or audited; it then moves b
 
 Principle: **prefer visibly stale to silently incomplete.** The header shows "data as of" and how
 many days are loaded today; "rows parsed of rows expected" is computed in `summary.json` and belongs
-next to it. Alerting on a failed check (email or Slack) is Next.
+next to it. The daily job fails, and GitHub emails the owner, when any day is incomplete; Slack
+alerting is Next.
 
-## 7. What we deliberately left out, and why
+## 7. What's next, and what we deliberately left out
+
+**Next:**
+
+- **Worth-quoting score:** a per-customer 0–100% on each match. Inputs: margin × quantity using past
+  award prices; win odds from set-aside eligibility and the number of approved sources; deadline
+  feasibility; first-article cost. Rules compute the inputs and AI explains the result; tuned by
+  what the customer won, lost and skipped.
+- **PDF enrichment with a small LLM:** pull delivery days, packaging, inspection, required part
+  numbers and the full item name from each matched solicitation's PDF (DIBBS truncates names to
+  21 characters).
+- **CAGE as a matching tier:** feed `cage-index.json` into the profile, so typing a CAGE code adds
+  every NSN DLA already approves that company for.
 
 | Left out | Why not now | What it would take |
 |---|---|---|
-| **Morning email digest** | Needs server-side profiles and a scheduler. But this is the real answer to "they check every morning": the best version of this product is one the vendor doesn't have to open. "7 new matches, 2 due this week" | Server-side profiles + the daily job + one email template |
-| CAGE onboarding via approved sources | Highest-value tier we didn't build: type a CAGE code, get every NSN DLA already approves you for, zero list-keeping. Skipped because `as*.txt` is next-day and needs a join table | Parse `bqYYMMDD.zip`, load `ApprovedSource`, add tier 2 |
-| Price / value estimates | DIBBS has no dollar values. An estimate needs past award prices per NSN, a second scraper and its own correctness problems. A wrong dollar figure is worse than none | DIBBS Awards by NSN → median unit price × quantity, labeled as an estimate |
+| Price / value estimates on their own | DIBBS has no dollar values. An estimate needs past award prices per NSN, a second scraper and its own correctness problems. A wrong dollar figure is worse than none | DIBBS Awards by NSN; folded into the worth-quoting score above, labeled as an estimate |
 | LLM "maybe" lane | Rules had to be right first, and an unexplained suggestion mixed into a trusted list would poison the list | Separate lane, after PDFs are parsed |
 | Auth and multi-tenant | One browser, one profile is enough to prove the idea | Postgres + any auth provider |
-| Parsing PDFs and tech docs | 299 MB a day, and tech docs are access-restricted | Only for matched solicitations |
+| Parsing PDFs for every row, and tech docs | 299 MB a day, and tech docs are access-restricted | PDF enrichment above covers matched solicitations only |
 | Quoting | Needs a DIBBS login and is a different, much riskier product surface | |
-| "New since last visit", CSV export | First/last-seen dates are already on every line; it was UI time we spent elsewhere | Small |
+| "New since your last visit" (per user), CSV export | "New since yesterday" is Built; per-visit needs server-side users | Small |
 
 ## 8. Questions I'd ask Antek and the customer
 
@@ -311,13 +349,28 @@ uv run scraper/scrape_dibbs.py --date MM-DD-YYYY --s3-bucket <bucket>
 
 # Build the labeled, de-duplicated dataset the app reads (no network); prints the checks
 uv run scraper/build_dataset.py
+
+# Re-scrape issue dates that still have open lines; log status changes
+uv run scraper/refresh_status.py [--dry-run]
+
+# Approved sources: build the CAGE index, then look one company up
+uv run scraper/approved_sources.py
+uv run scraper/approved_sources.py --cage <CAGE>
+
+# Morning digest: preview without sending, then send via SES
+uv run scraper/digest.py --profile scraper/profiles/demo-fastener-supplier.json --dry-run
+uv run scraper/digest.py --profile <profile.json> --from <verified sender> --to <recipient>
+
+# Unit tests (36)
+uv run --with pytest pytest scraper/tests -q
 ```
 
 - `--s3-bucket` is optional and uses the standard AWS credential chain. Nothing is hard-coded.
 - The build writes `data/dataset/`: `solicitations.json` (what the app reads), `summary.json` (the
   checks), plus `lines.json` and `dibbs.db`, which are gitignored and rebuilt on demand.
 - Other scraper flags (`--max-pages`, `--bulk-only`, `--parse-only`) are in [scraper/README.md](scraper/README.md).
-- `GET /api/rfqs` returns the same feed the page renders.
+- `GET /api/rfqs` returns the same feed the page renders; `?new=1` returns only today's new
+  solicitations. `POST /api/match` takes `{nsns, fscs, keywords, text}` and returns matches.
 - Everything downloaded from DIBBS is treated as untrusted data: parsed, never executed.
 
 ## 10. Demo script (about two minutes)
@@ -326,5 +379,5 @@ uv run scraper/build_dataset.py
 2. **Our list, no profile:** six days in one view, 9,909 lines shown as 8,669 solicitations, open only, soonest deadline first, first-article lines folded into flags.
 3. **Click "Try a fastener supplier":** the headline drops to "N of M worth quoting". Point at the chips: `NSN`, `FSC 5305`, `"bolt"`. "It's a filter with reasons, not a search with scores."
 4. **Paste an NSN the way it comes out of Excel**, add a set-aside filter, then flip Matches only ↔ All: nothing is hidden, the vendor can always check our work.
-5. **Open on DIBBS** on a due-soon row: lands on the exact package page, where they quote.
-6. **Why you can trust it:** `summary.json` matches DIBBS's own count on all six days, 174 "Open" rows were already past due, raw pages are in S3 for replay; next is the morning digest and CAGE onboarding.
+5. **Click the solicitation number** on a due-soon row: lands on the exact DIBBS package page, where they quote.
+6. **Why you can trust it:** `summary.json` matches DIBBS's own count on all six days, 174 "Open" rows were already past due, raw pages are in S3 for replay, the job runs itself every weekday, and the digest emails the matches; next is the worth-quoting score and PDF enrichment.
