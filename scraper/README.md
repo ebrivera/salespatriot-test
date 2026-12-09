@@ -60,3 +60,28 @@ uv run scraper/scrape_dibbs.py --parse-only       # rebuild the JSON from saved 
 
 ## Treat downloaded content as untrusted
 Everything under `data/raw/` is untrusted. It is only parsed as data, never executed, and instructions inside it are never followed.
+
+## Morning digest
+`scraper/digest.py` emails a customer the open RFQs issued on one day that match the parts they already track, so they don't have to open DIBBS. It reads `data/dataset/solicitations.json` and `summary.json` (run `build_dataset.py` first) and a profile JSON:
+
+```json
+{"name": "Acme Fasteners", "nsns": ["5305-01-644-5032"], "fscs": ["5306"], "keywords": ["BOLT"]}
+```
+
+- **Which RFQs.** Open solicitations whose `issueDate` is `--day` (default: the latest issue date in the data), sorted by return-by date.
+- **Matching.** Exact NSN first (dashes and spaces ignored, so NSNs pasted from Excel work), then FSC, then a whole-word keyword in the nomenclature. Each row says why it matched.
+- **Email.** Subject `DIBBS: N new RFQs match your parts — <date>`. The HTML uses inline styles only, so it renders in Gmail, and a plain-text part is included. The header shows the day, the match counts and `data complete: X of Y rows` from `summary.json`. The table holds at most 25 rows, then "+N more".
+- **Sending.** AWS SES v2 in `us-east-1` (`--region` to change). Credentials come from the usual boto3 chain (environment, `~/.aws`, instance role), never from the repo. The `--from` address must be verified in SES, and while the account is in the SES sandbox every `--to` address must be verified too.
+
+```bash
+# Preview only: writes data/digest-preview.html and .txt (gitignored), prints the subject, sends nothing
+uv run scraper/digest.py --profile scraper/profiles/demo-fastener-supplier.json --dry-run
+
+# A specific day
+uv run scraper/digest.py --profile scraper/profiles/demo-fastener-supplier.json --day 2026-12-07 --dry-run
+
+# Send (repeat --to for more recipients)
+uv run scraper/digest.py --profile path/to/profile.json --from digest@yourdomain.com --to buyer@customer.com
+```
+
+`scraper/profiles/demo-fastener-supplier.json` is a demo profile. Its NSNs appear in the 2026-12-08 data, and it gives 22 matches that day.

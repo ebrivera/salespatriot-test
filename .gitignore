@@ -22,3 +22,6 @@ npm-debug.log*
 # Derived build outputs (rebuild with build_dataset.py; copies live in S3)
 data/dataset/dibbs.db
 data/dataset/lines.json
+
+# Morning digest previews (scraper/digest.py --dry-run)
+data/digest-preview.*
