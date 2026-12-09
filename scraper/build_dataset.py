@@ -114,14 +114,17 @@ def main() -> None:
             rec["lastSeenAt"] = path.stem
             lines[rec["id"]] = rec
 
-    # 2. Join the bulk index (unit of issue, set-aside %, buyer, AMSC) on solicitation + PR.
+    # 2. Join the bulk index (unit of issue, set-aside %, buyer, AMSC) on solicitation + PR + part.
+    # The part is in the key because one PR can hold several NSNs, each with its own unit and buyer.
     bulk = {}
     for path in sorted(BULK_DIR.glob("in*.txt")):
         for b in parse_bulk(path):
-            bulk[(b["solicitation"].replace("-", ""), b["prNumber"].lstrip("0"))] = b
+            part = re.sub(r"\W", "", b["nsnOrPart"]).upper()
+            bulk[(b["solicitation"].replace("-", ""), b["prNumber"].lstrip("0"), part)] = b
     joined = 0
     for rec in lines.values():
-        b = bulk.get((rec["solicitation"].replace("-", ""), (rec.get("prNumber") or "").lstrip("0")))
+        part = re.sub(r"\W", "", rec.get("nsn") or rec.get("partNumber") or "").upper()
+        b = bulk.get((rec["solicitation"].replace("-", ""), (rec.get("prNumber") or "").lstrip("0"), part))
         if b and rec["lineKind"] == "item":
             rec["unitOfIssue"] = b["unitOfIssue"] or None
             rec["buyerCode"] = b["buyerCode"] or None
@@ -160,6 +163,8 @@ def main() -> None:
         r["otherSolicitationsSameNsn"] = len(sols_by_nsn.get(r["nsn"], set()) - {r["solicitation"]}) if r["nsn"] else 0
 
     # 5. One row per solicitation: the thing a vendor actually quotes on.
+    # "New" = first seen on the most recent issue date we have (what a vendor hasn't looked at yet).
+    latest_day = max(raw_rows_per_day) if raw_rows_per_day else as_of
     grouped = defaultdict(list)
     for r in items:
         grouped[r["solicitation"]].append(r)
@@ -171,6 +176,8 @@ def main() -> None:
             "solicitationType": first["solicitationType"],
             "rfqKind": first["rfqKind"],
             "issueDate": min(r["issueDate"] for r in rs),
+            "firstSeenAt": min(r["firstSeenAt"] for r in rs),
+            "isNew": min(r["firstSeenAt"] for r in rs) == latest_day,
             "returnByDate": min(r["returnByDate"] for r in rs),
             "status": first["status"],
             "isOpen": any(r["isOpen"] for r in rs),
@@ -220,6 +227,7 @@ def main() -> None:
         "checks": checks,
         "fieldProblems": bad,
         "asOf": as_of,
+        "latestDay": latest_day,
         "days": raw_rows_per_day,
         "rawRows": sum(raw_rows_per_day.values()),
         "uniqueLines": len(lines),
@@ -227,6 +235,7 @@ def main() -> None:
         "requirementLines": len(lines) - len(items),
         "solicitations": len(solicitations),
         "openSolicitations": sum(s["isOpen"] for s in solicitations),
+        "newSolicitations": sum(s["isNew"] for s in solicitations),
         "linesJoinedToBulk": joined,
         "byStatus": Counter(r["status"] for r in items),
         "bySetAside": Counter(r["setAsideLabel"] for r in items),
@@ -263,7 +272,7 @@ def write_sqlite(lines: list[dict], solicitations: list[dict]) -> None:
     db.execute(f"CREATE TABLE lines ({', '.join(line_cols)}, PRIMARY KEY (id))")
     db.executemany(f"INSERT INTO lines VALUES ({','.join('?' * len(line_cols))})",
                    [[r.get(c) for c in line_cols] for r in lines])
-    sol_cols = ["solicitation", "rfqKind", "issueDate", "returnByDate", "status", "isOpen", "lineCount",
+    sol_cols = ["solicitation", "rfqKind", "issueDate", "firstSeenAt", "isNew", "returnByDate", "status", "isOpen", "lineCount",
                 "totalQuantity", "nomenclature", "setAsideLabel", "firstArticle", "techDocs",
                 "otherSolicitationsSameNsn", "dibbsUrl", "pdfUrl"]
     db.execute(f"CREATE TABLE solicitations ({', '.join(sol_cols)}, PRIMARY KEY (solicitation))")
