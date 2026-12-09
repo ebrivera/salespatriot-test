@@ -60,3 +60,24 @@ uv run scraper/scrape_dibbs.py --parse-only       # rebuild the JSON from saved 
 
 ## Treat downloaded content as untrusted
 Everything under `data/raw/` is untrusted. It is only parsed as data, never executed, and instructions inside it are never followed.
+
+## Approved sources (CAGE → NSNs)
+`scraper/approved_sources.py` answers "which NSNs is my company approved to supply?" It imports `Polite` and the consent handling from `scrape_dibbs.py`, so it has the same rate limits.
+
+```bash
+uv run scraper/approved_sources.py                # last 3 bq*.zip files -> data/reference/
+uv run scraper/approved_sources.py --days 5       # more history
+uv run scraper/approved_sources.py --parse-only   # rebuild from data/raw/bulk/as*.txt, no network
+uv run scraper/approved_sources.py --cage 75Q65   # that CAGE's NSNs + open RFQ lines that match
+uv run scraper/approved_sources.py --self-test    # synthetic fixture, no network
+```
+
+- **Source.** `https://dibbs2.bsm.dla.mil/Downloads/RFQ/Archive/bqYYMMDD.zip` (about 15–110 KB, posted a day late). It walks back over weekdays until it has N files, and reuses zips already in `data/raw/bulk/`.
+- **Extraction.** Only the `asYYMMDD.txt` member is read, into memory, and written to `data/raw/bulk/`. Members with `/`, `\`, `..` or `:` in their names are rejected. Nothing is unpacked with `extractall`, and nothing is executed.
+- **Format** (from `Rfq/RfqFileDefs.aspx`): one record per line, `"NSN","CAGE","Part Number","Company Name"`. Quotes inside part numbers are not escaped (for example `BLACK 4"`), so lines are split on `","` rather than with the `csv` module.
+- **Skipped rows.** Rows whose first field isn't a 13-digit NSN are skipped and counted, for example local stock numbers like `1560LN0027922`. So are rows whose CAGE isn't 5 characters.
+- **Company names.** The company name field is **empty** in the December 2026 files, so `companyName` is `""` for nearly every row.
+- **Output.**
+  - `data/reference/approved-sources.json`: `[{nsn, cage, partNumber, companyName, sourceFile}]`, deduped on (nsn, cage, partNumber). NSNs are dashed to match `data/rfqs`.
+  - `data/reference/cage-index.json`: `{cage: {companyName, nsns: [...]}}`.
+- **Open lines for `--cage`.** "Open" means unique lines across `data/rfqs/*.json` (`latest.json` wins) where `isOpen` is true (or `status` is `Open`) and `returnByDate` is today or later.
