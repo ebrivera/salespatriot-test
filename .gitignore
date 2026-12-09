@@ -18,3 +18,7 @@ data/raw/
 next-env.d.ts
 .DS_Store
 npm-debug.log*
+
+# Derived build outputs (rebuild with build_dataset.py; copies live in S3)
+data/dataset/dibbs.db
+data/dataset/lines.json

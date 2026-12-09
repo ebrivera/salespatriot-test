@@ -245,7 +245,36 @@ def main() -> None:
     (OUT_DIR / "summary.json").write_text(json.dumps(summary, indent=1))
     open_items = sorted((r for r in items if r["isOpen"]), key=lambda r: (r["returnByDate"], r["solicitation"]))
     (RFQ_DIR / "latest.json").write_text(json.dumps(open_items, indent=1))
+    write_sqlite(sorted(lines.values(), key=lambda r: r["id"]), solicitations)
     print(json.dumps({k: v for k, v in summary.items() if not k.startswith("top")}, indent=1))
+
+
+def write_sqlite(lines: list[dict], solicitations: list[dict]) -> None:
+    """Same data as a queryable SQLite file with full-text search (stdlib only)."""
+    import sqlite3
+
+    db_path = OUT_DIR / "dibbs.db"
+    db_path.unlink(missing_ok=True)
+    db = sqlite3.connect(db_path)
+    line_cols = ["id", "solicitation", "prNumber", "lineKind", "itemType", "nsn", "partNumber", "fsg", "fsc",
+                 "fscName", "niin", "nomenclature", "nomenclatureNoun", "quantity", "unitOfIssue", "issueDate",
+                 "returnByDate", "status", "isOpen", "rfqKind", "setAsideLabel", "setAsidePercent", "techDocs",
+                 "milSpec", "firstArticle", "firstSeenAt", "lastSeenAt", "dibbsUrl", "pdfUrl"]
+    db.execute(f"CREATE TABLE lines ({', '.join(line_cols)}, PRIMARY KEY (id))")
+    db.executemany(f"INSERT INTO lines VALUES ({','.join('?' * len(line_cols))})",
+                   [[r.get(c) for c in line_cols] for r in lines])
+    sol_cols = ["solicitation", "rfqKind", "issueDate", "returnByDate", "status", "isOpen", "lineCount",
+                "totalQuantity", "nomenclature", "setAsideLabel", "firstArticle", "techDocs",
+                "otherSolicitationsSameNsn", "dibbsUrl", "pdfUrl"]
+    db.execute(f"CREATE TABLE solicitations ({', '.join(sol_cols)}, PRIMARY KEY (solicitation))")
+    db.executemany(f"INSERT INTO solicitations VALUES ({','.join('?' * len(sol_cols))})",
+                   [[s.get(c) for c in sol_cols] for s in solicitations])
+    for col in ["fsc", "nsn", "returnByDate", "setAsideLabel", "isOpen"]:
+        db.execute(f"CREATE INDEX idx_lines_{col} ON lines ({col})")
+    db.execute("CREATE VIRTUAL TABLE lines_fts USING fts5(id UNINDEXED, nomenclature, fscName, nsn, solicitation)")
+    db.execute("INSERT INTO lines_fts SELECT id, nomenclature, fscName, nsn, solicitation FROM lines")
+    db.commit()
+    db.close()
 
 
 if __name__ == "__main__":

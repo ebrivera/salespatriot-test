@@ -1,0 +1,250 @@
+{
+ "checks": {
+  "2026-12-01": {
+   "rowsParsed": 1529,
+   "recordsFound": 1529,
+   "complete": true
+  },
+  "2026-12-02": {
+   "rowsParsed": 1345,
+   "recordsFound": 1345,
+   "complete": true
+  },
+  "2026-12-03": {
+   "rowsParsed": 1291,
+   "recordsFound": 1291,
+   "complete": true
+  },
+  "2026-12-04": {
+   "rowsParsed": 2702,
+   "recordsFound": 2702,
+   "complete": true
+  },
+  "2026-12-07": {
+   "rowsParsed": 2035,
+   "recordsFound": 2035,
+   "complete": true
+  },
+  "2026-12-08": {
+   "rowsParsed": 1007,
+   "recordsFound": 1007,
+   "complete": true
+  }
+ },
+ "fieldProblems": {
+  "badNsnFormat": 0,
+  "missingReturnBy": 0,
+  "returnBeforeIssue": 0,
+  "missingQuantity": 0,
+  "missingPr": 0,
+  "missingFscName": 3,
+  "openButPastDue": 174,
+  "duplicateIds": 0
+ },
+ "asOf": "2026-12-08",
+ "days": {
+  "2026-12-01": 1529,
+  "2026-12-02": 1345,
+  "2026-12-03": 1291,
+  "2026-12-04": 2702,
+  "2026-12-07": 2035,
+  "2026-12-08": 1007
+ },
+ "rawRows": 9909,
+ "uniqueLines": 9909,
+ "itemLines": 9554,
+ "requirementLines": 355,
+ "solicitations": 8669,
+ "openSolicitations": 7848,
+ "linesJoinedToBulk": 3725,
+ "byStatus": {
+  "open": 8719,
+  "awarded": 461,
+  "removed": 261,
+  "cancelled": 113
+ },
+ "bySetAside": {
+  "unrestricted": 7934,
+  "small_business": 1376,
+  "wosb": 45,
+  "sdvosb": 104,
+  "hubzone": 95
+ },
+ "byItemType": {
+  "nsn": 9499,
+  "partNumber": 55
+ },
+ "bySolicitationType": {
+  "Q": 700,
+  "T": 7533,
+  "U": 1321
+ },
+ "topFsg": [
+  [
+   "53",
+   2190
+  ],
+  [
+   "59",
+   1223
+  ],
+  [
+   "65",
+   953
+  ],
+  [
+   "47",
+   854
+  ],
+  [
+   "61",
+   514
+  ],
+  [
+   "48",
+   496
+  ],
+  [
+   "25",
+   327
+  ],
+  [
+   "66",
+   297
+  ],
+  [
+   "43",
+   224
+  ],
+  [
+   "15",
+   208
+  ]
+ ],
+ "topFsc": [
+  [
+   "4730 Hose, Pipe, Tube, Lubrication, and Railing Fittings",
+   516
+  ],
+  [
+   "6515 Medical and Surgical Instruments, Equipment, and Supplies",
+   438
+  ],
+  [
+   "4820 Valves, Nonpowered",
+   417
+  ],
+  [
+   "5340 Hardware, Commercial",
+   383
+  ],
+  [
+   "5330 Packing and Gasket Materials",
+   370
+  ],
+  [
+   "5305 Screws",
+   289
+  ],
+  [
+   "5310 Nuts and Washers",
+   265
+  ],
+  [
+   "6505 Drugs and Biologicals",
+   251
+  ],
+  [
+   "4720 Hose and Flexible Tubing",
+   249
+  ],
+  [
+   "5935 Connectors, Electrical",
+   249
+  ],
+  [
+   "1560 Airframe Structural Components",
+   208
+  ],
+  [
+   "5930 Switches",
+   187
+  ],
+  [
+   "6140 Batteries, Rechargeable",
+   160
+  ],
+  [
+   "5306 Bolts",
+   156
+  ],
+  [
+   "5365 Bushings, Rings, Shims, and Spacers",
+   155
+  ]
+ ],
+ "itemsWithFscName": 9496,
+ "topNouns": [
+  [
+   "VALVE",
+   336
+  ],
+  [
+   "SCREW",
+   264
+  ],
+  [
+   "SWITCH",
+   172
+  ],
+  [
+   "HOSE ASSEMBLY",
+   171
+  ],
+  [
+   "CABLE ASSEMBLY",
+   165
+  ],
+  [
+   "CONNECTOR",
+   163
+  ],
+  [
+   "GASKET",
+   159
+  ],
+  [
+   "BOLT",
+   157
+  ],
+  [
+   "NUT",
+   139
+  ],
+  [
+   "WASHER",
+   133
+  ],
+  [
+   "ADAPTER",
+   127
+  ],
+  [
+   "PARTS KIT",
+   124
+  ],
+  [
+   "O-RING",
+   123
+  ],
+  [
+   "BATTERY",
+   119
+  ],
+  [
+   "PIN",
+   116
+  ]
+ ],
+ "nsnsInMultipleOpenSolicitations": 191
+}
