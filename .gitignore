@@ -1,0 +1,20 @@
+# Personal interview notes, never pushed
+notes/
+
+# Secrets
+.env
+.env*.local
+
+# Scraped raw files (HTML pages, bulk downloads)
+data/raw/
+
+# Next.js
+/node_modules
+/.next/
+/out/
+/build
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+npm-debug.log*
