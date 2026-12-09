@@ -26,3 +26,6 @@ data/dataset/lines.json
 # Local agent worktrees and Python caches
 .claude/worktrees/
 __pycache__/
+
+# Morning digest previews (scraper/digest.py --dry-run)
+data/digest-preview.*

@@ -112,3 +112,28 @@ Runs never overlap (`concurrency: daily-scrape`), and each is capped at 30 minut
 **One-time seeding:** the bucket must already hold `raw/html/<day>/page-01.html` for every day committed under `data/rfqs/`. Otherwise those days report `complete: false` and the run fails. To seed it, run `aws s3 sync data/raw "s3://$S3_BUCKET/raw/"` once from a machine that has the raw files.
 
 **Known risk:** DIBBS may block or throttle GitHub-hosted runner IP addresses. This is untested. The symptoms would be repeated timeouts, 403s, or the run stopping at the consent page. The fallback is AWS EventBridge Scheduler triggering a Lambda, or a Fargate task for long days, in the same account as the bucket. Those run the same two commands.
+
+## Morning digest
+`scraper/digest.py` emails a customer the open RFQs issued on one day that match the parts they already track, so they don't have to open DIBBS. It reads `data/dataset/solicitations.json` and `summary.json` (run `build_dataset.py` first) and a profile JSON:
+
+```json
+{"name": "Acme Fasteners", "nsns": ["5305-01-644-5032"], "fscs": ["5306"], "keywords": ["BOLT"]}
+```
+
+- **Which RFQs.** Open solicitations whose `issueDate` is `--day` (default: the latest issue date in the data), sorted by return-by date.
+- **Matching.** Exact NSN first (dashes and spaces ignored, so NSNs pasted from Excel work), then FSC, then a whole-word keyword in the nomenclature. Each row says why it matched.
+- **Email.** Subject `DIBBS: N new RFQs match your parts — <date>`. The HTML uses inline styles only, so it renders in Gmail, and a plain-text part is included. The header shows the day, the match counts and `data complete: X of Y rows` from `summary.json`. The table holds at most 25 rows, then "+N more".
+- **Sending.** AWS SES v2 in `us-east-1` (`--region` to change). Credentials come from the usual boto3 chain (environment, `~/.aws`, instance role), never from the repo. The `--from` address must be verified in SES, and while the account is in the SES sandbox every `--to` address must be verified too.
+
+```bash
+# Preview only: writes data/digest-preview.html and .txt (gitignored), prints the subject, sends nothing
+uv run scraper/digest.py --profile scraper/profiles/demo-fastener-supplier.json --dry-run
+
+# A specific day
+uv run scraper/digest.py --profile scraper/profiles/demo-fastener-supplier.json --day 2026-12-07 --dry-run
+
+# Send (repeat --to for more recipients)
+uv run scraper/digest.py --profile path/to/profile.json --from digest@yourdomain.com --to buyer@customer.com
+```
+
+`scraper/profiles/demo-fastener-supplier.json` is a demo profile. Its NSNs appear in the 2026-12-08 data, and it gives 22 matches that day.
