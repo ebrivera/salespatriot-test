@@ -403,10 +403,10 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
 
   return (
     <div className="flex min-h-screen flex-col text-foreground">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
-        <div>
-          <h1 className="text-sm font-semibold tracking-tight">Solicitation Browser</h1>
-          <p className="text-xs text-muted-foreground">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-ink px-4 py-4 text-white sm:px-6">
+        <div className="border-l-2 border-navy pl-3">
+          <h1 className="text-lg font-semibold tracking-tight">Solicitation Browser</h1>
+          <p className="text-xs text-white/70">
             {account ? (
               <>Government (DLA DIBBS) requests for quotes, filtered to what {account.company} supplies.</>
             ) : (
@@ -417,7 +417,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
             )}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground tabular-nums">
+        <div className="flex flex-col items-end gap-1 rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 tabular-nums">
           <span>
             {account ? (
               <>
@@ -466,10 +466,10 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
             <p className="text-sm text-muted-foreground">
               {hasProfile ? "Worth quoting" : showClosed ? "All solicitations" : "Open solicitations"}
             </p>
-            <p className="mt-1 text-4xl font-medium tracking-tight tabular-nums">
+            <p className="mt-1 text-5xl font-semibold tracking-tight text-ink tabular-nums">
               {hasProfile ? (
                 <>
-                  <span className="text-olive">{matchCount.toLocaleString()}</span>
+                  <span className="text-navy">{matchCount.toLocaleString()}</span>
                   <span className="text-muted-foreground"> of {pool.length.toLocaleString()}</span>
                 </>
               ) : (
@@ -487,11 +487,11 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search item name, NSN, category or solicitation #"
-            className="mb-4 h-10 shadow-none"
+            className="mb-4 h-11 rounded-lg bg-white text-sm shadow-sm"
             aria-label="Search solicitations"
           />
 
-          <div className="mb-4 space-y-3 border-y py-4 text-xs">
+          <div className="mb-4 space-y-3 rounded-lg border bg-light/60 p-4 text-xs">
             <FilterRow label="Part codes" hint={GLOSSARY.partCodes}>
               <PartCodeInput
                 codes={filters.codes}
@@ -508,6 +508,21 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               />
             </FilterRow>
 
+            <FilterRow label="Due within" hint={GLOSSARY.returnBy}>
+              {[3, 7, 14, 0].map((d) => (
+                <Chip key={d} active={filters.dueWithin === d} onClick={() => setFilter("dueWithin", d)}>
+                  {d ? `${d} days` : "Any time"}
+                </Chip>
+              ))}
+            </FilterRow>
+
+            <details className="more-filters">
+              <summary className="inline-flex items-center gap-1.5 font-medium text-navy hover:underline">
+                <span aria-hidden className="more-caret inline-block transition-transform">›</span>
+                More filters
+                <span className="font-normal text-muted-foreground">(office, quantity, issued, part #, set-aside, type, category)</span>
+              </summary>
+              <div className="mt-3 space-y-3 border-t pt-3">
             <FilterRow label="Buying office" hint={GLOSSARY.office}>
               <select
                 value={filters.office}
@@ -594,14 +609,6 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               ))}
             </FilterRow>
 
-            <FilterRow label="Due within" hint={GLOSSARY.returnBy}>
-              {[3, 7, 14, 0].map((d) => (
-                <Chip key={d} active={filters.dueWithin === d} onClick={() => setFilter("dueWithin", d)}>
-                  {d ? `${d} days` : "Any time"}
-                </Chip>
-              ))}
-            </FilterRow>
-
             <FilterRow label="RFQ type" hint={GLOSSARY.rfqType}>
               {(
                 [
@@ -641,6 +648,8 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 Has tech docs
               </Chip>
             </FilterRow>
+              </div>
+            </details>
           </div>
 
           <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
@@ -679,7 +688,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 { value: "all", label: "Include closed" },
               ]}
             />
-            <span className="text-sm font-medium tabular-nums" role="status">
+            <span className="text-base font-semibold text-ink tabular-nums" role="status">
               {rows.length.toLocaleString()} {showClosed ? "" : "open "}
               solicitation
               {rows.length === 1 ? "" : "s"} match
@@ -698,8 +707,8 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
             </span>
           </div>
 
-          <div className="overflow-x-auto border-t">
-            <Table className="text-[13px]">
+          <div className="max-h-[75vh] overflow-auto rounded-lg border bg-white shadow-sm">
+            <Table className="rfq-table text-[13px]">
               <caption className="sr-only">
                 Solicitations, sorted by {SORT_LABEL[sort.key]} {sort.dir === "asc" ? "ascending" : "descending"}. Use
                 the column header buttons to change the sort.
@@ -727,7 +736,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                           active ? (sort.dir === "asc" ? "ascending" : "descending") : keys ? "none" : undefined
                         }
                         className={cn(
-                          "h-9 text-[11px] font-medium uppercase tracking-wider text-muted-foreground",
+                          "h-10 bg-light text-[11px] font-semibold uppercase tracking-wider text-ink/70",
                           h === "Lines / Qty" && "text-right",
                         )}
                       >
@@ -778,12 +787,12 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                           aria-label={`Open ${s.solicitation} on DIBBS (new tab)`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="whitespace-nowrap font-medium underline-offset-4 hover:underline"
+                          className="whitespace-nowrap font-medium text-navy underline-offset-4 hover:underline"
                         >
                           {s.solicitation} ↗
                         </a>
                         {s.isNew && (
-                          <span className="ml-1.5 rounded-sm bg-foreground px-1 py-px text-[10px] font-medium text-white">
+                          <span className="ml-1.5 rounded-sm bg-navy px-1 py-px text-[10px] font-medium text-white">
                             New
                           </span>
                         )}
@@ -812,7 +821,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                         <span className="text-muted-foreground">{s.lineCount} ·</span>{" "}
                         {s.totalQuantity ? s.totalQuantity.toLocaleString() : "—"}
                       </TableCell>
-                      <TableCell className={cn("whitespace-nowrap align-top", dueSoon && "font-medium text-due")}>
+                      <TableCell className={cn("whitespace-nowrap align-top", dueSoon && "font-semibold text-due")}>
                         {fmtDate(s.returnByDate)}
                         {s.isOpen && left !== null && (
                           <div className={cn("text-xs", !dueSoon && "text-muted-foreground")}>
@@ -826,7 +835,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                           {flags(s).map((f) => (
                             <span
                               key={f}
-                              className="rounded-sm border px-1.5 py-px text-[11px] whitespace-nowrap text-muted-foreground"
+                              className="rounded-full border border-olive/50 px-2 py-px text-[11px] whitespace-nowrap text-olive"
                             >
                               {f}
                             </span>
@@ -868,8 +877,8 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                                 "h-8 rounded-md border px-2.5 text-xs transition-colors",
                                 decision === d
                                   ? d === "pursue"
-                                    ? "border-olive bg-olive text-white"
-                                    : "border-foreground bg-foreground text-white"
+                                    ? "border-navy bg-navy text-white"
+                                    : "border-ink bg-ink text-white"
                                   : "text-muted-foreground hover:text-foreground",
                               )}
                             >
@@ -1044,7 +1053,7 @@ function Segmented({
           onClick={() => onChange(o.value)}
           className={cn(
             "rounded-[4px] px-3 transition-colors",
-            value === o.value ? "bg-foreground text-white" : "text-muted-foreground hover:text-foreground",
+            value === o.value ? "bg-navy text-white" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}
@@ -1094,14 +1103,14 @@ function PartCodeInput({
           aria-label="Part codes: group, class, NIIN or NSN"
           className="h-7 min-w-0 flex-1 rounded-md border bg-transparent px-2"
         />
-        <button type="button" onClick={() => add(text)} className="h-7 rounded-md border px-2.5">
+        <button type="button" onClick={() => add(text)} className="h-7 rounded-md bg-navy px-3 font-medium text-white hover:bg-deep-blue">
           Add
         </button>
       </div>
       {codes.length > 0 && (
         <ul className="flex flex-wrap gap-1" aria-label="Part codes in use">
           {codes.map((c) => (
-            <li key={`${c.level}:${c.code}`} className="inline-flex h-6 items-center gap-1 rounded-md border pl-2">
+            <li key={`${c.level}:${c.code}`} className="inline-flex h-6 items-center gap-1 rounded-full border border-olive/50 pl-2.5 text-olive">
               {describe(c)}
               <button
                 type="button"
@@ -1143,8 +1152,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "h-7 rounded-md border px-2.5 transition-colors",
-        active ? "border-foreground bg-foreground text-white" : "text-muted-foreground hover:text-foreground",
+        "h-7 rounded-full border px-3 transition-colors",
+        active
+          ? "border-olive bg-olive-wash font-medium text-olive"
+          : "bg-white text-muted-foreground hover:border-olive/50 hover:text-foreground",
       )}
     >
       {children}

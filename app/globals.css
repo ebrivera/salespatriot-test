@@ -8,6 +8,11 @@
   --color-olive: var(--olive);
   --color-olive-wash: var(--olive-wash);
   --color-due: var(--due);
+  --color-navy: var(--navy);
+  --color-navy-wash: var(--navy-wash);
+  --color-deep-blue: var(--deep-blue);
+  --color-ink: var(--ink);
+  --color-light: var(--light);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -53,7 +58,7 @@
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: #1b1c1e;
+  --foreground: #12171a;
   --card: oklch(1 0 0);
   --card-foreground: #1b1c1e;
   --popover: oklch(1 0 0);
@@ -69,7 +74,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: #e7e6e2;
   --input: #e7e6e2;
-  --ring: #3d4a2c;
+  --ring: #24366c;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -84,9 +89,14 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-  --olive: #3d4a2c;
-  --olive-wash: #f3f5ee;
-  --due: #9a5b0b;
+  --olive: #697565;
+  --olive-wash: #f1f3ef;
+  --due: #ac0000;
+  --navy: #24366c;
+  --navy-wash: #eef1f8;
+  --deep-blue: #1e4974;
+  --ink: #12171a;
+  --light: #f6f6f6;
 }
 
 .dark {
@@ -146,4 +156,34 @@
     outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
+}
+
+/* RFQ table: sticky header, hairlines, zebra, hover. */
+.rfq-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--light);
+}
+.rfq-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--light) 60%, transparent);
+}
+.rfq-table tbody tr.rfq-row-unused {
+  cursor: pointer;
+}
+.rfq-table tbody tr:hover {
+  background: var(--navy-wash);
+}
+.rfq-table td {
+  font-variant-numeric: tabular-nums;
+}
+details.more-filters > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details.more-filters > summary::-webkit-details-marker {
+  display: none;
+}
+details.more-filters[open] .more-caret {
+  transform: rotate(90deg);
 }
