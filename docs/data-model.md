@@ -17,17 +17,18 @@ snake_case of the same name.
 
 ### 1. `Rfq` — one line of a solicitation (the main row)
 
-**Unique key:** `id = solicitation + ":" + prNumber + ":" + lineKind`. Verified on 2026-12-08 (1,007 rows):
+**Unique key:** `id = solicitation + ":" + prNumber + ":" + (nsn or partNumber)`. One PR can hold several NSNs (seen: 5 screw sizes on one PR, SPE1C1-27-Q-0234). Verified on 2026-12-08 (1,007 rows):
 the same solicitation appears on several rows (82 cases), and even solicitation + PR repeats 32 times:
 each repeat is a `GOVERNMENT/CONTRACTOR FIRST ARTICLE` line (sample-testing requirement, no NSN)
 attached to the real part line.
 
 | Field | Example | From | Meaning |
 |---|---|---|---|
-| `id` | `SPE1C1-27-Q-0247:7019395310:item` | derived | Stable key; re-scraping the same day must not create duplicates |
+| `id` | `SPE1C1-27-Q-0247:7019395310:8305-00-242-6323` | derived | Stable key; re-scraping the same day must not create duplicates |
 | `lineKind` | `item` | derived (nomenclature contains `FIRST ARTIC`) | `item` or `firstArticle`. Match on `item` lines; show first-article as a flag on its item (it adds cost/effort) |
 | `solicitation` | `SPE1C1-27-Q-0247` | grid | The contract's ID |
-| `solicitationType` | `Q` | derived (letter after the year) | `T` = small automated RFQ, `Q` = manually handled |
+| `solicitationType` | `Q` | derived (letter after the year) | Instrument type. `Q` = request for quotation; `U` = same as Q, used once a year's Q numbers run out (FAR 4.1603(a)(3)); `T` = automated RFQ from DoD legacy contract-writing systems (DFARS 204.1603(a)(3)(A)(3)) |
+| `rfqKind` | `manual` | derived | `automated` (T) or `manual` (Q, U) |
 | `prNumber` | `7019395310` | grid (shares a cell with qty) | Purchase request number; second ID for the line |
 | `itemType` | `nsn` | grid / bulk | `nsn` or `partNumber` (some rows list a part number instead) |
 | `nsn` | `8305-00-242-6323` | grid | National Stock Number, the government's normalized part ID |

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["requests", "beautifulsoup4", "lxml"]
+# dependencies = ["requests", "beautifulsoup4", "lxml", "boto3"]
 # ///
 """Polite DIBBS RFQ scraper.
 
@@ -189,6 +189,19 @@ def parse_page(html: str) -> tuple[list[dict], int | None, str | None]:
     return rows, total, first_rownum
 
 
+S3_BUCKET: str | None = None  # set by --s3-bucket
+
+
+def to_s3(path: Path) -> None:
+    """Upload a file the moment it is written; key mirrors its path under data/."""
+    if not S3_BUCKET:
+        return
+    import boto3
+
+    key = path.relative_to(DATA).as_posix()
+    boto3.client("s3").upload_file(str(path), S3_BUCKET, key)
+
+
 def scrape_day(h: Polite, day: str, max_pages: int | None) -> list[Path]:
     url = f"{BASE}/RFQ/RfqRecs.aspx?category=issue&TypeSrch=dt&Value={day}"
     out = DATA / "raw" / "html" / iso(day)
@@ -198,6 +211,7 @@ def scrape_day(h: Polite, day: str, max_pages: int | None) -> list[Path]:
         raise SystemExit("Still on the consent page; aborting.")
     pages = [out / "page-01.html"]
     pages[0].write_text(r.text)
+    to_s3(pages[0])
     _, total, first = parse_page(r.text)
     n_pages = -(-total // 50) if total else 1
     if max_pages:
@@ -222,6 +236,7 @@ def scrape_day(h: Polite, day: str, max_pages: int | None) -> list[Path]:
         html = r.text
         p = out / f"page-{n:02d}.html"
         p.write_text(html)
+        to_s3(p)
         pages.append(p)
         print(f"  page {n}/{n_pages}: {len(rows)} rows")
     return pages
@@ -240,7 +255,8 @@ def build_json(day_iso: str) -> int:
     out.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(rows, indent=1)
     (out / f"{day_iso}.json").write_text(payload)
-    (out / "latest.json").write_text(payload)
+    to_s3(out / f"{day_iso}.json")
+    # latest.json is written by build_dataset.py (all days), so parallel runs don't clash.
     return len(rows)
 
 
@@ -269,6 +285,7 @@ def fetch_bulk(h: Polite, days: int) -> list[str]:
             print(f"  bulk {name}: got an HTML page, not a file; skipping", file=sys.stderr)
             continue
         (out / name).write_bytes(body)
+        to_s3(out / name)
         got.append(name)
         print(f"  bulk {name}: {len(body):,} bytes")
     return got
@@ -281,7 +298,10 @@ def main() -> None:
     ap.add_argument("--bulk-days", type=int, default=3, help="daily in*.txt files to fetch (0 = skip)")
     ap.add_argument("--bulk-only", action="store_true", help="only fetch bulk in*.txt files")
     ap.add_argument("--parse-only", action="store_true", help="rebuild JSON from saved HTML, no network")
+    ap.add_argument("--s3-bucket", help="also upload every raw page and JSON file to this S3 bucket as it is written")
     a = ap.parse_args()
+    global S3_BUCKET
+    S3_BUCKET = a.s3_bucket
 
     if a.parse_only:
         day_iso = iso(a.date) if a.date else max(p.name for p in (DATA / "raw" / "html").iterdir())
@@ -296,7 +316,7 @@ def main() -> None:
     day = a.date or latest_issue_date(h)
     pages = scrape_day(h, day, a.max_pages)
     n = build_json(iso(day))
-    print(f"{n} rows from {len(pages)} page(s) -> data/rfqs/{iso(day)}.json, latest.json")
+    print(f"{n} rows from {len(pages)} page(s) -> data/rfqs/{iso(day)}.json")
     if a.bulk_days:
         got = fetch_bulk(h, a.bulk_days)
         print(f"bulk files: {got or 'none'}")
