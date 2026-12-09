@@ -1,0 +1,23 @@
+{
+  "id": "rivera",
+  "company": "Rivera Precision Parts",
+  "size": "small",
+  "loginEmail": "owner@rivera-precision.test",
+  "salt": "16766a0afc4f2ae01898edb97d4bc3b1",
+  "passwordHash": "2ec6b8b86cc26a26ff7f744d322595b92669b92e2391b14699e2216257e91b14",
+  "setAsideEligible": [
+    "unrestricted",
+    "small_business",
+    "wosb"
+  ],
+  "nsns": [
+    "5935-01-571-3031",
+    "4820-00-181-8920",
+    "4820-01-151-6253",
+    "7310-01-566-3650",
+    "7310-01-465-3543"
+  ],
+  "fscs": [],
+  "keywords": [],
+  "notifyEmail": "ebriverab@gmail.com"
+}
