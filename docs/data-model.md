@@ -111,3 +111,39 @@ This joins a vendor to NSNs: enter a CAGE code → every NSN that company is app
 1. **Raw** (S3, never modified): `raw/html/<issueDate>/page-NN.html`, `raw/bulk/inYYMMDD.txt`
 2. **Parsed** (S3 JSON now, Postgres later): `rfqs/<issueDate>.json`, `rfqs/latest.json`, `runs/<runId>.json`
 3. **Matches**: computed from parsed rows plus a profile; cheap to recompute
+
+## Duplicates: three different things
+
+Checked against the 2026-12-08 data and three detail pages.
+
+| What it looks like | What it really is | Rule |
+|---|---|---|
+| The same row twice after re-scraping | A real duplicate | Upsert on `id`; never insert twice |
+| One solicitation on several rows (122 extra rows today; up to 9 lines in one) | Line items of **one** opportunity: one PDF, one quote | The UI shows **one row per solicitation**, with total quantity and a line count. Lines expand underneath |
+| A `FIRST ARTICLE` row (pseudo part `0001S…`, no qty) | A testing requirement on the item with the same PR | Fold it into its item as `firstArticle: true`. Don't count it or show it as its own row |
+| The same NSN in several solicitations (e.g. 3 battery solicitations, 15 units) | Real, separate demand | Keep them separate, but label them "also in 2 other solicitations" so it doesn't look like a jackpot |
+
+DIBBS shows **no dollar values**, only quantities. An estimate would need past award prices per NSN
+(DIBBS Awards → search by NSN). Not in the MVP.
+
+## Keeping status current
+
+- Status changes after posting (day one already had 4 Cancelled, 3 Removed, 1 Awarded).
+- **Open means:** `status == open` **and** `returnByDate >= today`. The date wins: we saw a row past its deadline still labeled Open.
+- **Daily refresh:**
+  - Re-scrape today's issue-date list.
+  - Also re-scrape the issue-date lists for every day whose RFQs could still be open (return-by is usually 6–14 days out, so about the last 15 days). That's ~15 × 21 pages ≈ 15 min at our polite pace.
+  - Update `status`, `lastSeenAt` and `statusHistory` by `id`.
+- **Next morning:** reconcile against the bulk `in` file, which also fills `unitOfIssue` and `setAsidePercent`.
+
+## The daily job (proposal)
+
+| Option | Fit |
+|---|---|
+| **GitHub Actions on a schedule** | Simplest. The code is already in the repo, it's free and it keeps logs. It writes to S3 with repo secrets. Risk: DIBBS could block GitHub's IP addresses (untested) |
+| AWS EventBridge Scheduler → Lambda (or Fargate) | The production choice: same account as the S3 bucket, with retries and alarms. More setup |
+| Vercel Cron | Poor fit. A full scrape takes ~1–15 min, past serverless time limits |
+
+Schedule: twice each weekday (morning and mid-afternoon Eastern), since DIBBS posts during the day.
+Each run writes a `ScrapeRun`. If `rowsParsed != rowsExpected` or the run fails, alert (email or Slack)
+and keep showing the last good data with its "as of" time.
