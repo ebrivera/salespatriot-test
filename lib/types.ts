@@ -16,10 +16,38 @@ export type Rfq = {
   dibbsUrl: string;
 };
 
-export type RfqFeed = {
-  rfqs: Rfq[];
+// One row per solicitation: the thing a vendor actually quotes on.
+// Written by scraper/build_dataset.py to data/dataset/solicitations.json.
+export type Solicitation = {
+  solicitation: string;
+  solicitationType?: string; // Q, T or U
+  rfqKind?: "automated" | "manual" | "other";
+  issueDate: string; // YYYY-MM-DD
+  returnByDate: string; // YYYY-MM-DD
+  status: string;
+  isOpen: boolean; // open status AND deadline not passed
+  lineCount: number;
+  totalQuantity: number;
+  nsns: string[];
+  partNumbers: string[];
+  fscs: string[];
+  fscNames: string[];
+  nomenclature: string;
+  firstArticle?: boolean;
+  requirements?: string[]; // e.g. GOVERNMENT FIRST ARTIC, PRODUCTION LOT TESTING
+  techDocs?: boolean;
+  milSpec?: boolean;
+  setAsideLabel?: string; // unrestricted, small_business, hubzone, sdvosb, wosb
+  otherSolicitationsSameNsn?: number;
+  dibbsUrl: string;
+  pdfUrl?: string;
+};
+
+export type Feed = {
+  solicitations: Solicitation[];
   source: "scraped" | "sample";
-  updatedAt: string; // ISO timestamp
+  asOf: string; // YYYY-MM-DD the dataset was built for
+  days: string[]; // issue dates included
 };
 
 // A vendor's saved "what can I supply" profile.

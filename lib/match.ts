@@ -1,4 +1,4 @@
-import type { Profile, Rfq } from "./types";
+import type { Profile, Solicitation } from "./types";
 
 export const EMPTY_PROFILE: Profile = { keywords: [], nsns: [], fscs: [] };
 
@@ -22,15 +22,18 @@ export function isProfileEmpty(p: Profile) {
   return !p.keywords.length && !p.nsns.length && !p.fscs.length;
 }
 
-// Why does this RFQ match the vendor's profile? Strongest reason first.
-export function matchReasons(rfq: Rfq, p: Profile): string[] {
+// Why does this solicitation match the vendor's profile? Strongest reason first:
+// exact NSN, then the whole FSC category, then keywords in the item or category name.
+export function matchReasons(s: Solicitation, p: Profile): string[] {
   const reasons: string[] = [];
-  const nsn = digits(rfq.nsn);
-  if (p.nsns.some((n) => digits(n) === nsn)) reasons.push("NSN");
-  if (p.fscs.some((f) => digits(f) === rfq.fsc)) reasons.push(`FSC ${rfq.fsc}`);
-  const name = rfq.nomenclature.toLowerCase();
+  const nsns = new Set(s.nsns.map(digits));
+  if (p.nsns.some((n) => nsns.has(digits(n)))) reasons.push("NSN");
+  for (const f of p.fscs) {
+    if (s.fscs.includes(digits(f))) reasons.push(`FSC ${digits(f)}`);
+  }
+  const text = [s.nomenclature, ...s.fscNames].join(" ").toLowerCase();
   for (const k of p.keywords) {
-    if (name.includes(k.toLowerCase())) reasons.push(`“${k}”`);
+    if (text.includes(k.toLowerCase())) reasons.push(`“${k}”`);
   }
   return reasons;
 }
