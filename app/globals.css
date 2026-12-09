@@ -63,7 +63,7 @@
   --secondary: #f4f4f1;
   --secondary-foreground: oklch(0.205 0 0);
   --muted: #f7f7f5;
-  --muted-foreground: #74757a;
+  --muted-foreground: #64656a;
   --accent: #f4f4f1;
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -137,5 +137,13 @@
 @layer base {
   body {
     font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+}
+
+/* Visible keyboard focus on every control (chips, Pursue/Skip, hints). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
   }
 }

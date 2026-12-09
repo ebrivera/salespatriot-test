@@ -230,8 +230,14 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
 
   return (
     <div className="flex min-h-screen flex-col text-foreground">
-      <header className="flex items-center justify-between border-b px-6 py-3">
-        <span className="text-sm font-semibold tracking-tight">Solicitation Browser</span>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
+        <div>
+          <h1 className="text-sm font-semibold tracking-tight">Solicitation Browser</h1>
+          <p className="text-xs text-muted-foreground">
+            Government (DLA DIBBS) requests for quotes. Start: paste your NSNs under &ldquo;What you
+            supply&rdquo;, or search below.
+          </p>
+        </div>
         <span className="text-xs text-muted-foreground tabular-nums">
           {feed.source === "sample" ? "Sample data" : "DIBBS"} · data as of {fmtDate(feed.asOf)} ·{" "}
           {openCount.toLocaleString()} open solicitations across {feed.days.length} day
@@ -254,7 +260,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
           hasAnything={hasProfile}
         />
 
-        <main className="min-w-0 flex-1 px-6 py-8">
+        <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">
           <section className="mb-8">
             <p className="text-sm text-muted-foreground">
               {hasProfile ? "Worth quoting" : showClosed ? "All solicitations" : "Open solicitations"}
@@ -263,15 +269,15 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
               {hasProfile ? (
                 <>
                   <span className="text-olive">{matchCount.toLocaleString()}</span>
-                  <span className="text-muted-foreground/70"> of {pool.length.toLocaleString()}</span>
+                  <span className="text-muted-foreground"> of {pool.length.toLocaleString()}</span>
                 </>
               ) : (
                 pool.length.toLocaleString()
               )}
             </p>
             <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">How to use:</span> paste your NSNs on the
-              left, check what&apos;s new since yesterday, mark each row Pursue or Skip, then open the ones
+              <span className="font-medium text-foreground">How to use:</span> paste your NSNs under
+              &ldquo;What you supply&rdquo;, check what&apos;s new since yesterday, mark each row Pursue or Skip, then open the ones
               you pursue on DIBBS to quote. One row per solicitation, soonest deadline first.
             </p>
           </section>
@@ -332,7 +338,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 value={filters.category}
                 onChange={(e) => setFilter("category", e.target.value)}
                 placeholder="Any category: type to search"
-                className="h-7 w-72 rounded-md border bg-transparent px-2 outline-none focus:border-foreground/40"
+                className="h-7 w-full max-w-72 rounded-md border bg-transparent px-2 outline-none focus:border-foreground/40"
                 aria-label="Category"
               />
               <datalist id="category-options">
@@ -389,7 +395,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                 { value: "all", label: "Include closed" },
               ]}
             />
-            <span className="text-sm font-medium tabular-nums">
+            <span className="text-sm font-medium tabular-nums" role="status">
               {rows.length.toLocaleString()} {showClosed ? "" : "open "}solicitation
               {rows.length === 1 ? "" : "s"} match
             </span>
@@ -407,6 +413,7 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
 
           <div className="overflow-x-auto border-t">
             <Table className="text-[13px]">
+              <caption className="sr-only">Solicitations, soonest deadline first</caption>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   {(
@@ -449,7 +456,11 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                     >
                       <TableCell className="align-top">
                         <a
-                          href={s.dibbsUrl}
+                          href={
+                            s.dibbsUrl ||
+                            `https://www.dibbs.bsm.dla.mil/rfq/rfqrec.aspx?sn=${s.solicitation.replaceAll("-", "")}`
+                          }
+                          aria-label={`Open ${s.solicitation} on DIBBS (new tab)`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="whitespace-nowrap font-medium underline-offset-4 hover:underline"
@@ -490,7 +501,8 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                         {fmtDate(s.returnByDate)}
                         {s.isOpen && left !== null && (
                           <div className={cn("text-xs", !dueSoon && "text-muted-foreground")}>
-                            {left <= 0 ? "due today" : `${left}d left`}
+                            {left <= 0 ? "Due today" : `${left}d left`}
+                            {dueSoon && left > 0 && " · due soon"}
                           </div>
                         )}
                       </TableCell>
@@ -535,9 +547,10 @@ export function RfqBrowser({ feed }: { feed: Feed }) {
                               key={d}
                               type="button"
                               aria-pressed={decision === d}
+                              aria-label={`${label} ${s.solicitation}`}
                               onClick={() => setDecision(s.solicitation, d)}
                               className={cn(
-                                "h-6 rounded-md border px-2 text-[11px] transition-colors",
+                                "h-8 rounded-md border px-2.5 text-xs transition-colors",
                                 decision === d
                                   ? d === "pursue"
                                     ? "border-olive bg-olive text-white"
@@ -595,7 +608,7 @@ function ProfilePanel({
   ];
 
   return (
-    <aside className="w-full shrink-0 border-b px-6 py-8 md:w-72 md:border-r md:border-b-0">
+    <aside aria-label="What you supply" className="w-full shrink-0 border-b px-4 py-8 sm:px-6 md:w-72 md:border-r md:border-b-0">
       <h2 className="text-sm font-semibold">What you supply</h2>
       <p className="mt-1 text-xs text-muted-foreground">Saved in this browser.</p>
 
@@ -738,13 +751,13 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 function Hint({ text }: { text: string }) {
   return (
     <span className="group relative ml-1 inline-flex align-middle normal-case tracking-normal">
-      <span
-        tabIndex={0}
-        aria-label={text}
-        className="inline-flex size-3.5 cursor-help items-center justify-center rounded-full border text-[9px] text-muted-foreground"
+      <button
+        type="button"
+        aria-label={`What is this? ${text}`}
+        className="inline-flex size-4 cursor-help items-center justify-center rounded-full border text-[10px] text-muted-foreground"
       >
         ?
-      </span>
+      </button>
       <span
         role="tooltip"
         className="pointer-events-none absolute top-5 left-1/2 z-10 hidden w-56 -translate-x-1/2 rounded-md border bg-white p-2 text-[11px] font-normal text-foreground shadow-sm group-hover:block group-focus-within:block"
